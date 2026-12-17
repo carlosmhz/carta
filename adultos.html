@@ -22,13 +22,39 @@
   </header>
 
   <!-- Acceso -->
-  <section class="panel" id="acceso" hidden>
-    <h3>Entrar</h3>
-    <label class="lbl" for="clave">Clave de adultos</label>
-    <input id="clave" class="campo" autocomplete="off">
-    <label class="lbl" for="yo">Tu nombre (así sabremos quién compra qué)</label>
-    <input id="yo" class="campo" maxlength="40" placeholder="Ej.: Abuela Carmen">
-    <div class="botones"><button class="btn primario block" id="entrar">Entrar</button></div>
+  <div id="acceso" hidden>
+    <section class="panel" id="modoNuevo">
+      <h3>Primera vez</h3>
+      <p class="nota">Con la clave general te das de alta y recibes una clave personal solo para ti.</p>
+      <label class="lbl" for="kg">Clave general</label>
+      <input id="kg" class="campo" autocomplete="off" inputmode="text">
+      <label class="lbl" for="nombreNuevo">Tu nombre</label>
+      <input id="nombreNuevo" class="campo" maxlength="40" placeholder="Ej.: Abuela Carmen" autocomplete="off">
+      <div class="botones"><button class="btn primario block" id="crear">Crear mi acceso</button></div>
+      <div class="centro"><button class="enlace" id="irLogin">Ya tengo mi clave personal</button></div>
+    </section>
+
+    <section class="panel" id="modoLogin" hidden>
+      <h3>Entrar</h3>
+      <p class="nota">Usa el nombre y la clave personal que te dieron al darte de alta.</p>
+      <label class="lbl" for="nombreLogin">Tu nombre</label>
+      <input id="nombreLogin" class="campo" maxlength="40" autocomplete="off">
+      <label class="lbl" for="pkLogin">Tu clave personal</label>
+      <input id="pkLogin" class="campo" autocomplete="off" autocapitalize="none" placeholder="Ej.: camello-1234">
+      <div class="botones"><button class="btn primario block" id="entrar">Entrar</button></div>
+      <div class="centro"><button class="enlace" id="irNuevo">Es mi primera vez</button></div>
+    </section>
+  </div>
+
+  <!-- Clave personal recién creada -->
+  <section class="panel" id="claveNueva" hidden>
+    <h3>Tu clave personal</h3>
+    <p class="nota">Apúntala. Con tu nombre y esta clave podrás entrar desde otro móvil u ordenador. Solo se muestra ahora.</p>
+    <div class="clave-grande" id="pkMostrada"></div>
+    <div class="botones">
+      <button class="btn fantasma sm" id="copiarPk">Copiar clave</button>
+      <button class="btn primario" id="seguir">Ya la he apuntado</button>
+    </div>
   </section>
 
   <div id="panel" hidden>
@@ -58,19 +84,16 @@
 
     <section class="panel">
       <h3>Ajustes</h3>
+      <p class="nota" id="conectado"></p>
       <label class="lbl" for="nombreNina">Nombre de ella (sale en su página)</label>
       <div class="fila-form">
         <input id="nombreNina" class="campo peq" maxlength="40">
         <button class="btn fantasma sm" id="guardarNombre">Guardar</button>
       </div>
-      <label class="lbl" for="yo2">Tu nombre</label>
-      <div class="fila-form">
-        <input id="yo2" class="campo peq" maxlength="40">
-        <button class="btn fantasma sm" id="guardarYo">Cambiar</button>
-      </div>
       <div class="botones">
         <button class="btn fantasma sm" id="copiarAdultos">Copiar enlace para adultos</button>
         <button class="btn fantasma sm" id="copiarNina">Copiar enlace de ella</button>
+        <button class="btn fantasma sm" id="nuevaClave">Nueva clave personal</button>
         <button class="btn peligro sm" id="salir">Salir</button>
       </div>
     </section>
@@ -81,37 +104,68 @@
 <script>
 const CAT_NOMBRE = { ropa: 'Ropa', tech: 'Tecnología', musica: 'Música', libros: 'Libros', deporte: 'Deporte', arte: 'Arte y manualidades', exp: 'Experiencias' };
 const $ = id => document.getElementById(id);
-const LS = { get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-let clave = '', yo = '', datos = null, filtro = 'todos';
+const LS = { get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: k => { try { localStorage.removeItem(k); } catch {} } };
+// Este navegador recuerda tu nombre y tu clave personal. La clave general NO se guarda.
+let nombre = LS.get('carta_nombre'), pk = LS.get('carta_pk'), datos = null, filtro = 'todos';
 
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('ver'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('ver'), 2600); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('ver'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('ver'), 3000); }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-async function api(a, body) {
-  // X-Name: el servidor lo usa para saber qué reservas son tuyas; de las demás solo dice "reservado"
-  const opt = { method: body ? 'POST' : 'GET', headers: { 'X-Key': clave, 'X-Name': encodeURIComponent(yo) } };
-  if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+
+async function api(a, body, claveGeneral) {
+  const headers = { 'X-Name': encodeURIComponent(nombre), 'X-Pkey': pk };
+  if (claveGeneral) headers['X-Key'] = claveGeneral;
+  const opt = { method: body ? 'POST' : 'GET', headers };
+  if (body) { headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   const r = await fetch(CARTA_API + '?a=' + a, opt);
   const j = await r.json().catch(() => ({ error: 'Error de conexión' }));
   if (!r.ok) { const e = new Error(j.error || 'Error'); e.code = r.status; throw e; }
   return j;
 }
 
-// La clave puede llegar en el enlace (#k=...) para no tener que escribirla
+// ---------- Acceso ----------
+function modo(m) { $('modoNuevo').hidden = m !== 'nuevo'; $('modoLogin').hidden = m !== 'login'; }
+function mostrarAcceso(m) {
+  $('panel').hidden = true; $('claveNueva').hidden = true; $('acceso').hidden = false;
+  $('nombreLogin').value = nombre; $('pkLogin').value = '';
+  modo(m || (nombre ? 'login' : 'nuevo'));
+}
+$('irLogin').onclick = () => modo('login');
+$('irNuevo').onclick = () => modo('nuevo');
+
+// El enlace de invitación puede traer la clave general (#k=...) para no tener que escribirla
 const h = new URLSearchParams(location.hash.slice(1));
-if (h.get('k')) { LS.set('carta_clave', h.get('k')); history.replaceState(null, '', location.pathname); }
-clave = LS.get('carta_clave'); yo = LS.get('carta_yo');
+if (h.get('k')) { $('kg').value = h.get('k'); history.replaceState(null, '', location.pathname); }
 
-function mostrarAcceso() { $('panel').hidden = true; $('acceso').hidden = false; $('clave').value = clave; $('yo').value = yo; }
-
-$('entrar').onclick = async () => {
-  clave = $('clave').value.trim(); yo = $('yo').value.trim();
-  if (!clave || !yo) { toast('Rellena la clave y tu nombre'); return; }
-  try { datos = await api('admin'); LS.set('carta_clave', clave); LS.set('carta_yo', yo); abrirPanel(); }
-  catch (e) { toast(e.code === 403 ? 'Clave incorrecta' : e.message); }
+$('crear').onclick = async () => {
+  const n = $('nombreNuevo').value.trim(), kg = $('kg').value.trim();
+  if (!kg || !n) { toast('Rellena la clave general y tu nombre'); return; }
+  $('crear').disabled = true;
+  try {
+    const r = await api('register', { name: n }, kg);
+    nombre = r.name; pk = r.pkey; LS.set('carta_nombre', nombre); LS.set('carta_pk', pk);
+    $('acceso').hidden = true; $('pkMostrada').textContent = pk; $('claveNueva').hidden = false;
+  } catch (e) { toast(e.message); }
+  $('crear').disabled = false;
 };
 
-function abrirPanel() { $('acceso').hidden = true; $('panel').hidden = false; $('yo2').value = yo; pintar(); }
+$('entrar').onclick = async () => {
+  const n = $('nombreLogin').value.trim(), k = $('pkLogin').value.trim();
+  if (!n || !k) { toast('Rellena tu nombre y tu clave personal'); return; }
+  const antes = [nombre, pk]; nombre = n; pk = k;
+  try { datos = await api('admin'); LS.set('carta_nombre', nombre); LS.set('carta_pk', pk); abrirPanel(); }
+  catch (e) { [nombre, pk] = antes; toast(e.code === 403 ? 'Nombre o clave personal incorrectos' : e.message); }
+};
 
+$('copiarPk').onclick = () => copiar(pk, 'Clave copiada');
+$('seguir').onclick = async () => { try { datos = await api('admin'); $('claveNueva').hidden = true; abrirPanel(); } catch (e) { toast(e.message); } };
+
+function abrirPanel() {
+  $('acceso').hidden = true; $('claveNueva').hidden = true; $('panel').hidden = false;
+  $('conectado').innerHTML = 'Has entrado como <b>' + esc(nombre) + '</b>.';
+  pintar();
+}
+
+// ---------- Panel ----------
 function estado(it) {
   if (it.deleted) return 'quitado';
   if (!it.claim) return 'libre';
@@ -166,15 +220,15 @@ function pintar() {
 
 async function accion(a, body, ok) {
   try { datos = await api(a, body); pintar(); if (ok) toast(ok); }
-  catch (e) { toast(e.message); if (e.code === 409) refrescar(); if (e.code === 403) mostrarAcceso(); }
+  catch (e) { toast(e.message); if (e.code === 409) refrescar(); if (e.code === 403 && /Clave incorrecta/.test(e.message)) mostrarAcceso('login'); }
 }
 
 $('items').onclick = ev => {
   const b = ev.target.closest('button'); if (!b) return;
   if (b.dataset.claim) {
-    const note = prompt('¿Alguna nota para los demás? (opcional: tienda, talla…)', '');
+    const note = prompt('¿Alguna nota para ti? (opcional: tienda, talla…)', '');
     if (note === null) return;
-    accion('claim', { id: b.dataset.claim, by: yo, note }, 'Reservado a tu nombre');
+    accion('claim', { id: b.dataset.claim, note }, 'Reservado a tu nombre');
   }
   if (b.dataset.bought) accion('bought', { id: b.dataset.bought, bought: b.dataset.v === '1' }, b.dataset.v === '1' ? 'Marcado como comprado' : 'Desmarcado');
   if (b.dataset.unclaim) {
@@ -192,25 +246,29 @@ $('addIdea').onclick = async () => {
   catch (e) { toast(e.message); }
 };
 $('guardarNombre').onclick = () => accion('setname', { name: $('nombreNina').value.trim() }, 'Nombre guardado');
-$('guardarYo').onclick = () => { const v = $('yo2').value.trim(); if (!v) return; yo = v; LS.set('carta_yo', yo); pintar(); toast('Ahora eres ' + yo); };
 
 function copiar(txt, msg) {
-  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(msg), () => prompt('Copia este enlace:', txt));
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(msg), () => prompt('Copia esto:', txt));
 }
 const base = location.href.replace(/adultos\.html.*$/, '').replace(/#.*$/, '');
-$('copiarAdultos').onclick = () => copiar(base + 'adultos.html#k=' + encodeURIComponent(clave), 'Enlace de adultos copiado (que no lo vea ella)');
+$('copiarAdultos').onclick = () => copiar(base + 'adultos.html', 'Enlace copiado. Pásales también la clave general para que se den de alta');
 $('copiarNina').onclick = () => copiar(base, 'Enlace de ella copiado');
-$('salir').onclick = () => { LS.set('carta_clave', ''); clave = ''; mostrarAcceso(); };
+$('nuevaClave').onclick = async () => {
+  if (!confirm('Se generará otra clave personal y la anterior dejará de valer. ¿Continuar?')) return;
+  try { const r = await api('newkey', {}); pk = r.pkey; LS.set('carta_pk', pk); $('pkMostrada').textContent = pk; $('panel').hidden = true; $('claveNueva').hidden = false; }
+  catch (e) { toast(e.message); }
+};
+$('salir').onclick = () => { LS.del('carta_pk'); pk = ''; mostrarAcceso('login'); };
 $('recargar').onclick = () => refrescar(true);
 
 async function refrescar(aviso) {
   try { datos = await api('admin'); pintar(); if (aviso) toast('Actualizado'); }
-  catch (e) { if (e.code === 403) mostrarAcceso(); else if (aviso) toast(e.message); }
+  catch (e) { if (e.code === 403) mostrarAcceso('login'); else if (aviso) toast(e.message); }
 }
 
 // Arranque
-if (clave && yo) { api('admin').then(d => { datos = d; abrirPanel(); }).catch(mostrarAcceso); }
-else mostrarAcceso();
+if (nombre && pk) { api('admin').then(d => { datos = d; abrirPanel(); }).catch(() => mostrarAcceso('login')); }
+else mostrarAcceso(h.get('k') || !nombre ? 'nuevo' : 'login');
 setInterval(() => { if (!$('panel').hidden && !document.hidden) refrescar(); }, 30000);
 </script>
 </body>
