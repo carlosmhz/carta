@@ -3,52 +3,72 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mi carta a los Reyes Magos</title>
-<meta name="theme-color" content="#141a3c">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>">
+<title>Mi lista para los Reyes</title>
+<meta name="theme-color" content="#0b0e15">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%230b0e15'/><path d='M12 4l2.4 5 5.6.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9L9.6 9z' fill='%23e5b94e'/></svg>">
 <link rel="stylesheet" href="estilo.css">
 <script src="config.js"></script>
 </head>
 <body>
-<div class="cielo" id="cielo"></div>
 <div class="wrap">
-  <header class="cabecera">
-    <div class="estrella">⭐</div>
-    <h1 id="titulo">Mi carta a los Reyes Magos</h1>
-    <p>Queridos Melchor, Gaspar y Baltasar:</p>
+  <header class="hero">
+    <div class="kicker">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8L12 3.5z"/></svg>
+      <span id="kicker">Reyes</span>
+    </div>
+    <h1>Mi lista</h1>
+    <p>Lo que me gustaría que llegara este año. Puedes añadir, cambiar de idea y marcar lo que más ilusión te hace.</p>
+    <span class="cuenta" id="cuenta" hidden></span>
   </header>
 
-  <section class="papel">
+  <section class="panel">
     <form id="form" autocomplete="off">
-      <input id="texto" class="campo" maxlength="140" placeholder="Este año me gustaría…" aria-label="¿Qué te gustaría pedir?">
-      <div class="emojis" id="emojis"></div>
+      <input id="texto" class="campo" maxlength="140" placeholder="¿Qué te apetece pedir?" aria-label="¿Qué te apetece pedir?">
+      <div class="cats" id="cats" role="group" aria-label="Categoría (opcional)"></div>
       <div id="cajaLink" hidden>
-        <input id="link" class="campo peq" style="margin-top:12px" type="url" placeholder="Enlace (opcional): https://…">
+        <label class="lbl" for="link">Enlace (opcional)</label>
+        <input id="link" class="campo peq" type="url" inputmode="url" placeholder="https://…">
       </div>
-      <button class="btn oro grande" type="submit" id="btnAdd">✨ Pedir a los Reyes</button>
-      <div style="text-align:center"><button type="button" class="mas" id="verLink">Añadir un enlace</button></div>
+      <div class="acciones-form">
+        <button type="button" class="enlace" id="verLink">+ Añadir enlace</button>
+        <button class="btn primario" type="submit" id="btnAdd">Añadir a la lista</button>
+      </div>
     </form>
   </section>
 
-  <section class="papel">
-    <ul class="lista" id="lista"><li class="vacio">Cargando tu carta…</li></ul>
-    <div class="firma" id="firma"></div>
+  <section class="panel">
+    <ul class="lista" id="lista"><li class="vacio">Cargando…</li></ul>
+    <div class="resumen-lista" id="resumen" hidden></div>
   </section>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
-const EMOJIS = ['🎁','🧸','🪆','🎨','📚','🚲','🎮','⚽','🦄','👗','🎵','🧩','🐶','🛼'];
-let emoji = EMOJIS[0];
+const CATS = [['ropa','Ropa'],['tech','Tecnología'],['musica','Música'],['libros','Libros'],['deporte','Deporte'],['arte','Arte y manualidades'],['exp','Experiencias'],['otro','Otro']];
+const CAT_NOMBRE = Object.fromEntries(CATS);
+let cat = 'otro';
 const $ = id => document.getElementById(id);
 
-// Cielo estrellado
-(() => { const c = $('cielo'); for (let i = 0; i < 70; i++) { const s = document.createElement('i'); s.style.left = Math.random()*100+'%'; s.style.top = Math.random()*100+'%'; s.style.animationDelay = (Math.random()*3)+'s'; c.appendChild(s); } })();
+const ICO_STAR = fill => `<svg width="20" height="20" viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8L12 3.5z"/></svg>`;
+const ICO_DEL = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>`;
 
-// Selector de dibujitos
-EMOJIS.forEach(e => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; if (e === emoji) b.className = 'sel';
-  b.onclick = () => { emoji = e; [...$('emojis').children].forEach(x => x.className = x === b ? 'sel' : ''); }; $('emojis').appendChild(b); });
+// Categorías (opcionales: tocar otra vez para quitar la selección)
+CATS.filter(c => c[0] !== 'otro').forEach(([k, nombre]) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'cat'; b.textContent = nombre; b.dataset.k = k;
+  b.onclick = () => { cat = (cat === k) ? 'otro' : k; [...$('cats').children].forEach(x => x.classList.toggle('sel', x.dataset.k === cat)); };
+  $('cats').appendChild(b);
+});
 $('verLink').onclick = () => { $('cajaLink').hidden = false; $('verLink').hidden = true; $('link').focus(); };
+
+// Cuenta atrás hasta el 6 de enero
+function cuentaAtras() {
+  const h = new Date(); const hoy = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+  let r = new Date(h.getFullYear(), 0, 6); if (hoy > r) r = new Date(h.getFullYear() + 1, 0, 6);
+  const dias = Math.round((r - hoy) / 86400000);
+  return { dias, anio: r.getFullYear() };
+}
+const cu = cuentaAtras();
+if (cu.dias <= 60) { $('cuenta').hidden = false; $('cuenta').innerHTML = cu.dias === 0 ? '<b>Hoy</b> es el día' : cu.dias === 1 ? 'Falta <b>1</b> día' : `Faltan <b>${cu.dias}</b> días`; }
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('ver'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('ver'), 2200); }
 
@@ -63,24 +83,39 @@ async function api(a, body) {
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 function pintar(d) {
-  const nombre = d.name ? d.name : '';
-  $('titulo').textContent = nombre ? 'Carta de ' + nombre : 'Mi carta a los Reyes Magos';
-  document.title = $('titulo').textContent;
-  $('firma').textContent = d.items.length ? 'Con mucho cariño' + (nombre ? ', ' + nombre : '') + ' 💛' : '';
+  const nombre = d.name || '';
+  $('kicker').textContent = (nombre ? nombre + ' · ' : '') + 'Reyes ' + cu.anio;
+  document.title = nombre ? 'Lista de ' + nombre : 'Mi lista para los Reyes';
   const ul = $('lista');
-  if (!d.items.length) { ul.innerHTML = '<li class="vacio">Tu carta está vacía.<br>¡Escribe arriba lo primero que quieras pedir! ✏️</li>'; return; }
-  ul.innerHTML = d.items.map(it => `
-    <li class="deseo">
-      <span class="ico">${esc(it.emoji)}</span>
-      <span class="txt">${esc(it.text)}${it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">ver enlace</a>` : ''}</span>
-      <span class="acc">
-        <button class="ibtn ${it.fav ? 'on' : ''}" title="Es mi favorito" data-fav="${it.id}">${it.fav ? '⭐' : '☆'}</button>
-        <button class="ibtn" title="Quitar" data-del="${it.id}">🗑️</button>
+  if (!d.items.length) {
+    ul.innerHTML = '<li class="vacio"><b>Todavía no hay nada</b>Empieza por lo primero que se te ocurra, luego puedes ir cambiándolo.</li>';
+    $('resumen').hidden = true; return;
+  }
+  const items = d.items.slice().sort((a, b) => (!!b.fav - !!a.fav));
+  ul.innerHTML = items.map((it, i) => {
+    const nombreCat = it.emoji !== 'otro' ? (CAT_NOMBRE[it.emoji] || '') : '';
+    return `
+    <li class="fila ${it.fav ? 'prio' : ''}">
+      <span class="num">${String(i + 1).padStart(2, '0')}</span>
+      <div>
+        <div class="t">${esc(it.text)}</div>
+        ${(it.fav || nombreCat || it.link) ? `<div class="sub">
+          ${it.fav ? '<span class="tag prio">Prioridad</span>' : ''}
+          ${nombreCat ? `<span class="tag">${esc(nombreCat)}</span>` : ''}
+          ${it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">Ver enlace ↗</a>` : ''}
+        </div>` : ''}
+      </div>
+      <span class="acts">
+        <button class="ib ${it.fav ? 'on' : ''}" title="${it.fav ? 'Quitar prioridad' : 'Marcar como prioridad'}" aria-label="Prioridad" data-fav="${it.id}">${ICO_STAR(it.fav)}</button>
+        <button class="ib del" title="Quitar de la lista" aria-label="Quitar" data-del="${it.id}">${ICO_DEL}</button>
       </span>
-    </li>`).join('');
+    </li>`; }).join('');
+  const n = d.items.length;
+  $('resumen').hidden = false;
+  $('resumen').textContent = n + (n === 1 ? ' cosa en la lista' : ' cosas en la lista');
 }
 
-async function cargar() { try { pintar(await api('list')); } catch (e) { $('lista').innerHTML = '<li class="vacio">No se ha podido abrir la carta. Inténtalo otra vez.</li>'; } }
+async function cargar() { try { pintar(await api('list')); } catch (e) { $('lista').innerHTML = '<li class="vacio"><b>No se ha podido abrir la lista</b>Prueba a recargar la página dentro de un momento.</li>'; } }
 
 $('form').onsubmit = async ev => {
   ev.preventDefault();
@@ -88,18 +123,19 @@ $('form').onsubmit = async ev => {
   if (!text) { $('texto').focus(); return; }
   $('btnAdd').disabled = true;
   try {
-    pintar(await api('add', { text, emoji, link: $('link').value.trim() }));
+    pintar(await api('add', { text, emoji: cat, link: $('link').value.trim() }));
     $('texto').value = ''; $('link').value = '';
-    toast('¡Apuntado! Los Reyes ya lo saben ✨');
+    toast('Añadido a la lista');
   } catch (e) { toast(e.message); }
   $('btnAdd').disabled = false;
+  $('texto').focus();
 };
 
 $('lista').onclick = async ev => {
   const b = ev.target.closest('button'); if (!b) return;
   try {
     if (b.dataset.fav) pintar(await api('fav', { id: b.dataset.fav }));
-    if (b.dataset.del && confirm('¿Quitar este deseo de la carta?')) { pintar(await api('remove', { id: b.dataset.del })); toast('Quitado'); }
+    if (b.dataset.del && confirm('¿Quitar esto de la lista?')) { pintar(await api('remove', { id: b.dataset.del })); toast('Quitado'); }
   } catch (e) { toast(e.message); }
 };
 
