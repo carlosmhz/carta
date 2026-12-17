@@ -8,7 +8,7 @@
 <title>Reparto de regalos</title>
 <meta name="theme-color" content="#f5f2ea">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23f5f2ea'/><path d='M4 17l1.5-8 4.5 4 2-6 2 6 4.5-4L20 17z' fill='%23a06c00'/></svg>">
-<link rel="stylesheet" href="estilo.css?v=6">
+<link rel="stylesheet" href="estilo.css?v=7">
 <script src="config.js"></script>
 </head>
 <body>
@@ -230,7 +230,7 @@ function pintar() {
       ac = c.bought ? `<button class="btn fantasma sm" data-bought="${it.id}" data-v="0">✓ Comprado</button>` : `<button class="btn primario sm" data-bought="${it.id}" data-v="1">Ya comprado</button>`;
       links.push(`<button class="lk" data-unclaim="${it.id}">Soltar</button>`);
     } else if (c && admin) links.push(`<button class="lk" data-unclaim="${it.id}" data-otro="1">Liberar</button>`);
-    if (!it.deleted) links.push(`<button class="lk" data-price="${it.id}">${it.price ? 'Cambiar precio' : 'Poner precio'}</button>`);
+    if (admin && !it.deleted) links.push(`<button class="lk" data-price="${it.id}">${it.price ? 'Cambiar precio' : 'Poner precio'}</button>`);
     if ((admin || it.mine_idea) && (it.hidden || (it.deleted && !c))) links.push(`<button class="lk mal" data-purge="${it.id}">Borrar</button>`);
     const nota = mine && c.note ? `<div class="nota2">${esc(c.note)}</div>` : '';
     return `<div class="it ${it.deleted ? 'tachado' : ''}">
