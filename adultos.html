@@ -8,7 +8,7 @@
 <title>Reparto de regalos</title>
 <meta name="theme-color" content="#f5f2ea">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23f5f2ea'/><path d='M4 17l1.5-8 4.5 4 2-6 2 6 4.5-4L20 17z' fill='%23a06c00'/></svg>">
-<link rel="stylesheet" href="estilo.css?v=4">
+<link rel="stylesheet" href="estilo.css?v=5">
 <script src="config.js"></script>
 </head>
 <body>
@@ -222,8 +222,7 @@ function pintar() {
     else if (CAT_NOMBRE[it.emoji]) m.push(`<span class="cat2">${esc(CAT_NOMBRE[it.emoji])}</span>`);
     if (it.link) m.push(`<a href="${esc(it.link)}" target="_blank" rel="noopener">Enlace ↗</a>`);
     const fotos = it.photos || [];
-    const th = fotos.length ? `<a class="th" href="${esc(urlFoto(fotos[0]))}" target="_blank" rel="noopener" aria-label="Ver foto"><img src="${esc(urlFoto(fotos[0]))}" alt="" loading="lazy">${fotos.length > 1 ? `<i>+${fotos.length - 1}</i>` : ''}</a>` : '';
-    const extra = fotos.slice(1).map(f => `<a class="th mini" href="${esc(urlFoto(f))}" target="_blank" rel="noopener" hidden></a>`).join('');
+    const th = fotos.length ? `<div class="fl">${fotos.map(f => `<a class="th" href="${esc(urlFoto(f))}" target="_blank" rel="noopener" aria-label="Ver foto"><img src="${esc(urlFoto(f))}" alt="" loading="lazy"></a>`).join('')}</div>` : '';
     let ac = '', links = [];
     if (!c && !it.deleted) ac = `<button class="btn ok sm" data-claim="${it.id}">Reservar</button>`;
     if (mine) {
@@ -233,8 +232,7 @@ function pintar() {
     if ((admin || it.mine_idea) && (it.hidden || (it.deleted && !c))) links.push(`<button class="lk mal" data-purge="${it.id}">Borrar</button>`);
     const nota = mine && c.note ? `<div class="nota2">${esc(c.note)}</div>` : '';
     return `<div class="it ${it.deleted ? 'tachado' : ''}">
-      ${th}
-      <div class="cu"><div class="t">${esc(it.text)}</div><div class="m">${m.join('')}</div>${nota}${links.length ? `<div class="lks">${links.join('')}</div>` : ''}</div>
+      <div class="cu"><div class="t">${esc(it.text)}</div><div class="m">${m.join('')}</div>${th}${nota}${links.length ? `<div class="lks">${links.join('')}</div>` : ''}</div>
       ${ac ? `<div class="ac">${ac}</div>` : ''}</div>`;
   }).join('');
 }
