@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="only light">
 <title>Reparto de regalos</title>
 <meta name="theme-color" content="#f5f2ea">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23f5f2ea'/><path d='M4 17l1.5-8 4.5 4 2-6 2 6 4.5-4L20 17z' fill='%23a06c00'/></svg>">
-<link rel="stylesheet" href="estilo.css?v=3">
+<link rel="stylesheet" href="estilo.css?v=4">
 <script src="config.js"></script>
 </head>
 <body>
@@ -55,9 +56,9 @@
       <div class="tit" id="msgTit">Mensaje de ella</div>
       <div class="cuerpo" id="msgCuerpo"></div>
     </div>
-    <div class="stats" id="resumen"></div>
+    <div class="resumen" id="resumen"></div>
 
-    <section class="panel">
+    <section class="panel lista-panel">
       <div class="barra">
         <div class="seg" id="filtros">
           <button class="sel" data-f="todos">Todos</button>
@@ -70,17 +71,17 @@
       <div id="items"></div>
     </section>
 
-    <section class="panel">
-      <h3>Idea secreta</h3>
+    <details class="panel plegable">
+      <summary>Añadir idea secreta</summary>
       <p class="nota">Algo que no está en su lista pero queréis regalarle. Ella no lo verá.</p>
       <div class="fila-form">
         <input id="idea" class="campo peq" maxlength="140" placeholder="Ej.: Auriculares inalámbricos">
         <button class="btn ok sm" id="addIdea">Añadir</button>
       </div>
-    </section>
+    </details>
 
-    <section class="panel">
-      <h3>Mi cuenta</h3>
+    <details class="panel plegable">
+      <summary>Mi cuenta</summary>
       <p class="nota" id="conectado"></p>
       <label class="lbl" for="pinCambio">Cambiar mi PIN (4 a 8 números)</label>
       <div class="fila-form">
@@ -88,11 +89,11 @@
         <button class="btn fantasma sm" id="guardarPin">Cambiar</button>
       </div>
       <div class="botones"><button class="btn peligro sm" id="salir">Salir</button></div>
-    </section>
+    </details>
 
     <!-- Solo la persona administradora -->
-    <section class="panel" id="panelAdmin" hidden>
-      <h3>Administración</h3>
+    <details class="panel plegable" id="panelAdmin" hidden>
+      <summary>Administración</summary>
       <label class="lbl" for="nombreNina">Nombre de ella (sale en su página)</label>
       <div class="fila-form">
         <input id="nombreNina" class="campo peq" maxlength="40">
@@ -104,7 +105,7 @@
       </div>
       <label class="lbl">Adultos registrados</label>
       <div id="listaAdultos"></div>
-    </section>
+    </details>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -201,7 +202,7 @@ function pintar() {
   const libres = vivos.filter(i => !i.claim).length;
   const res = vivos.filter(i => i.claim && !i.claim.bought).length;
   const comp = vivos.filter(i => i.claim && i.claim.bought).length;
-  $('resumen').innerHTML = `<div class="stat"><b>${libres}</b><span>Libres</span></div><div class="stat"><b>${res}</b><span>Reservados</span></div><div class="stat"><b>${comp}</b><span>Comprados</span></div>`;
+  $('resumen').innerHTML = `<span><b>${libres}</b> libres</span><span><b>${res}</b> reservados</span><span><b>${comp}</b> comprados</span>`;
 
   let lista = d.items.slice();
   if (filtro === 'libres') lista = lista.filter(i => !i.claim && !i.deleted);
@@ -213,30 +214,28 @@ function pintar() {
   if (!lista.length) { $('items').innerHTML = `<p class="vacio">${d.items.length ? 'Nada en este filtro.' : 'Su lista todavía está vacía.'}</p>`; return; }
 
   $('items').innerHTML = lista.map(it => {
-    const st = estado(it), c = it.claim;
-    const chips = [];
-    if (it.hidden) chips.push('<span class="chip oculto">Idea secreta</span>');
-    else if (CAT_NOMBRE[it.emoji]) chips.push(`<span class="chip cat">${esc(CAT_NOMBRE[it.emoji])}</span>`);
-    if (it.fav) chips.push('<span class="chip prio">Prioridad</span>');
-    chips.push({ libre: '<span class="chip libre">Libre</span>', reservado: '<span class="chip res">Reservado</span>', comprado: '<span class="chip comp">Comprado</span>', quitado: '<span class="chip quitado">La ha quitado de su lista</span>' }[st]);
-    let meta = '';
-    if (c && c.mine) meta += `<b>Reservado por ti</b>${c.note ? ' · ' + esc(c.note) : ''}`;
-    if (it.link) meta += `${meta ? ' · ' : ''}<a href="${esc(it.link)}" target="_blank" rel="noopener">enlace ↗</a>`;
-    let bots = '';
-    if (!c && !it.deleted) bots += `<button class="btn ok sm" data-claim="${it.id}">Lo regalo yo</button>`;
-    if (c && c.mine) {
-      bots += `<button class="btn fantasma sm" data-bought="${it.id}" data-v="${c.bought ? 0 : 1}">${c.bought ? 'Desmarcar comprado' : 'Ya lo he comprado'}</button>`;
-      bots += `<button class="btn peligro sm" data-unclaim="${it.id}">Soltar</button>`;
-    } else if (c && admin) {
-      bots += `<button class="btn fantasma sm" data-unclaim="${it.id}" data-otro="1">Liberar</button>`;
-    }
-    if (admin || it.mine_idea) bots += (it.hidden || (it.deleted && !c)) ? `<button class="btn peligro sm" data-purge="${it.id}">Borrar</button>` : '';
-    return `<div class="item ${it.deleted ? 'tachado' : ''}">
-      <div class="chips">${chips.join('')}</div>
-      <div class="t">${esc(it.text)}</div>
-      ${(it.photos || []).length ? `<div class="fotos">${it.photos.map(f => `<a class="foto" href="${esc(urlFoto(f))}" target="_blank" rel="noopener" aria-label="Ver foto"><img src="${esc(urlFoto(f))}" alt="Foto del pedido" loading="lazy"></a>`).join('')}</div>` : ''}
-      ${meta ? `<div class="meta">${meta}</div>` : ''}
-      ${bots ? `<div class="bots">${bots}</div>` : ''}</div>`;
+    const st = estado(it), c = it.claim, mine = c && c.mine;
+    const est = { libre: '<span class="e libre">Libre</span>', reservado: `<span class="e res">${mine ? 'Reservado por ti' : 'Reservado'}</span>`, comprado: `<span class="e comp">${mine ? 'Comprado por ti' : 'Comprado'}</span>`, quitado: '<span class="e quitado">Quitado de su lista</span>' }[st];
+    const m = [est];
+    if (it.fav) m.push('<span class="prio">★ Prioridad</span>');
+    if (it.hidden) m.push('<span class="sec">Idea secreta</span>');
+    else if (CAT_NOMBRE[it.emoji]) m.push(`<span class="cat2">${esc(CAT_NOMBRE[it.emoji])}</span>`);
+    if (it.link) m.push(`<a href="${esc(it.link)}" target="_blank" rel="noopener">Enlace ↗</a>`);
+    const fotos = it.photos || [];
+    const th = fotos.length ? `<a class="th" href="${esc(urlFoto(fotos[0]))}" target="_blank" rel="noopener" aria-label="Ver foto"><img src="${esc(urlFoto(fotos[0]))}" alt="" loading="lazy">${fotos.length > 1 ? `<i>+${fotos.length - 1}</i>` : ''}</a>` : '';
+    const extra = fotos.slice(1).map(f => `<a class="th mini" href="${esc(urlFoto(f))}" target="_blank" rel="noopener" hidden></a>`).join('');
+    let ac = '', links = [];
+    if (!c && !it.deleted) ac = `<button class="btn ok sm" data-claim="${it.id}">Reservar</button>`;
+    if (mine) {
+      ac = c.bought ? `<button class="btn fantasma sm" data-bought="${it.id}" data-v="0">✓ Comprado</button>` : `<button class="btn primario sm" data-bought="${it.id}" data-v="1">Ya comprado</button>`;
+      links.push(`<button class="lk" data-unclaim="${it.id}">Soltar</button>`);
+    } else if (c && admin) links.push(`<button class="lk" data-unclaim="${it.id}" data-otro="1">Liberar</button>`);
+    if ((admin || it.mine_idea) && (it.hidden || (it.deleted && !c))) links.push(`<button class="lk mal" data-purge="${it.id}">Borrar</button>`);
+    const nota = mine && c.note ? `<div class="nota2">${esc(c.note)}</div>` : '';
+    return `<div class="it ${it.deleted ? 'tachado' : ''}">
+      ${th}
+      <div class="cu"><div class="t">${esc(it.text)}</div><div class="m">${m.join('')}</div>${nota}${links.length ? `<div class="lks">${links.join('')}</div>` : ''}</div>
+      ${ac ? `<div class="ac">${ac}</div>` : ''}</div>`;
   }).join('');
 }
 
