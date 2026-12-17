@@ -86,10 +86,9 @@ let clave = '', yo = '', datos = null, filtro = 'todos';
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('ver'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('ver'), 2600); }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-const mismo = a => a && a.toLowerCase() === yo.toLowerCase();
-
 async function api(a, body) {
-  const opt = { method: body ? 'POST' : 'GET', headers: { 'X-Key': clave } };
+  // X-Name: el servidor lo usa para saber qué reservas son tuyas; de las demás solo dice "reservado"
+  const opt = { method: body ? 'POST' : 'GET', headers: { 'X-Key': clave, 'X-Name': encodeURIComponent(yo) } };
   if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   const r = await fetch(CARTA_API + '?a=' + a, opt);
   const j = await r.json().catch(() => ({ error: 'Error de conexión' }));
@@ -131,7 +130,7 @@ function pintar() {
 
   let lista = d.items.slice();
   if (filtro === 'libres') lista = lista.filter(i => !i.claim && !i.deleted);
-  if (filtro === 'mios') lista = lista.filter(i => i.claim && mismo(i.claim.by));
+  if (filtro === 'mios') lista = lista.filter(i => i.claim && i.claim.mine);
   if (filtro === 'reservados') lista = lista.filter(i => i.claim);
   // Prioridades primero, quitados al final
   lista.sort((a, b) => (a.deleted - b.deleted) || (!!b.fav - !!a.fav));
@@ -146,15 +145,15 @@ function pintar() {
     if (it.fav) chips.push('<span class="chip prio">Prioridad</span>');
     chips.push({ libre: '<span class="chip libre">Libre</span>', reservado: '<span class="chip res">Reservado</span>', comprado: '<span class="chip comp">Comprado</span>', quitado: '<span class="chip quitado">La ha quitado de su lista</span>' }[st]);
     let meta = '';
-    if (c) meta += `<b>${esc(c.by)}</b>${c.note ? ' · ' + esc(c.note) : ''}`;
+    if (c && c.mine) meta += `<b>Reservado por ti</b>${c.note ? ' · ' + esc(c.note) : ''}`;
     if (it.link) meta += `${meta ? ' · ' : ''}<a href="${esc(it.link)}" target="_blank" rel="noopener">enlace ↗</a>`;
     let bots = '';
     if (!c && !it.deleted) bots += `<button class="btn ok sm" data-claim="${it.id}">Lo regalo yo</button>`;
-    if (c && mismo(c.by)) {
+    if (c && c.mine) {
       bots += `<button class="btn fantasma sm" data-bought="${it.id}" data-v="${c.bought ? 0 : 1}">${c.bought ? 'Desmarcar comprado' : 'Ya lo he comprado'}</button>`;
       bots += `<button class="btn peligro sm" data-unclaim="${it.id}">Soltar</button>`;
     } else if (c) {
-      bots += `<button class="btn fantasma sm" data-unclaim="${it.id}" data-otro="${esc(c.by)}">Liberar</button>`;
+      bots += `<button class="btn fantasma sm" data-unclaim="${it.id}" data-otro="1">Liberar</button>`;
     }
     if (it.hidden || (it.deleted && !c)) bots += `<button class="btn peligro sm" data-purge="${it.id}">Borrar</button>`;
     return `<div class="item ${it.deleted ? 'tachado' : ''}">
@@ -179,7 +178,7 @@ $('items').onclick = ev => {
   }
   if (b.dataset.bought) accion('bought', { id: b.dataset.bought, bought: b.dataset.v === '1' }, b.dataset.v === '1' ? 'Marcado como comprado' : 'Desmarcado');
   if (b.dataset.unclaim) {
-    const msg = b.dataset.otro ? `Esto lo había reservado ${b.dataset.otro}. ¿Liberarlo igualmente?` : '¿Soltar este regalo para que lo pueda coger otro?';
+    const msg = b.dataset.otro ? 'Esto lo ha reservado otra persona. ¿Liberarlo igualmente?' : '¿Soltar este regalo para que lo pueda coger otro?';
     if (confirm(msg)) accion('unclaim', { id: b.dataset.unclaim }, 'Liberado');
   }
   if (b.dataset.purge && confirm('¿Borrar del todo?')) accion('purge', { id: b.dataset.purge }, 'Borrado');
