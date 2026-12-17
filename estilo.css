@@ -133,6 +133,8 @@ h1, h2, h3, .num { font-family: 'Space Grotesk', 'Inter', sans-serif; }
 .chip.prio { color: var(--acc); border-color: rgba(229,185,78,.45); }
 .botones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 .centro { text-align: center; margin-top: 14px; }
+.adulto { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-weight: 500; }
+.adulto:last-child { border-bottom: 0; }
 
 /* Fotos */
 .adj { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }

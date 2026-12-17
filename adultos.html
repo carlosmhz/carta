@@ -25,37 +25,30 @@
   <div id="acceso" hidden>
     <section class="panel" id="modoNuevo">
       <h3>Primera vez</h3>
-      <p class="nota">Con la clave general te das de alta y recibes una clave personal solo para ti.</p>
+      <p class="nota">Con la clave general te das de alta. Eliges tu nombre y un PIN que solo sepas tú.</p>
       <label class="lbl" for="kg">Clave general</label>
-      <input id="kg" class="campo" autocomplete="off" inputmode="text">
+      <input id="kg" class="campo" autocomplete="off">
       <label class="lbl" for="nombreNuevo">Tu nombre</label>
       <input id="nombreNuevo" class="campo" maxlength="40" placeholder="Ej.: Abuela Carmen" autocomplete="off">
+      <label class="lbl" for="pinNuevoReg">Elige un PIN (4 a 8 números)</label>
+      <input id="pinNuevoReg" class="campo" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+      <label class="lbl" for="pinNuevoReg2">Repite el PIN</label>
+      <input id="pinNuevoReg2" class="campo" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
       <div class="botones"><button class="btn primario block" id="crear">Crear mi acceso</button></div>
-      <div class="centro"><button class="enlace" id="irLogin">Ya tengo mi clave personal</button></div>
+      <div class="centro"><button class="enlace" id="irLogin">Ya tengo mi PIN</button></div>
     </section>
 
     <section class="panel" id="modoLogin" hidden>
       <h3>Entrar</h3>
-      <p class="nota">Usa el nombre y la clave personal que te dieron al darte de alta.</p>
+      <p class="nota">Con el nombre y el PIN que elegiste al darte de alta.</p>
       <label class="lbl" for="nombreLogin">Tu nombre</label>
       <input id="nombreLogin" class="campo" maxlength="40" autocomplete="off">
-      <label class="lbl" for="pkLogin">Tu clave personal</label>
-      <input id="pkLogin" class="campo" autocomplete="off" autocapitalize="none" placeholder="Ej.: camello-1234">
+      <label class="lbl" for="pinLogin">Tu PIN</label>
+      <input id="pinLogin" class="campo" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
       <div class="botones"><button class="btn primario block" id="entrar">Entrar</button></div>
       <div class="centro"><button class="enlace" id="irNuevo">Es mi primera vez</button></div>
     </section>
   </div>
-
-  <!-- Clave personal recién creada -->
-  <section class="panel" id="claveNueva" hidden>
-    <h3>Tu clave personal</h3>
-    <p class="nota">Apúntala. Con tu nombre y esta clave podrás entrar desde otro móvil u ordenador. Solo se muestra ahora.</p>
-    <div class="clave-grande" id="pkMostrada"></div>
-    <div class="botones">
-      <button class="btn fantasma sm" id="copiarPk">Copiar clave</button>
-      <button class="btn primario" id="seguir">Ya la he apuntado</button>
-    </div>
-  </section>
 
   <div id="panel" hidden>
     <div class="stats" id="resumen"></div>
@@ -83,19 +76,30 @@
     </section>
 
     <section class="panel">
-      <h3>Ajustes</h3>
+      <h3>Mi cuenta</h3>
       <p class="nota" id="conectado"></p>
+      <label class="lbl" for="pinCambio">Cambiar mi PIN (4 a 8 números)</label>
+      <div class="fila-form">
+        <input id="pinCambio" class="campo peq" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+        <button class="btn fantasma sm" id="guardarPin">Cambiar</button>
+      </div>
+      <div class="botones"><button class="btn peligro sm" id="salir">Salir</button></div>
+    </section>
+
+    <!-- Solo la persona administradora -->
+    <section class="panel" id="panelAdmin" hidden>
+      <h3>Administración</h3>
       <label class="lbl" for="nombreNina">Nombre de ella (sale en su página)</label>
       <div class="fila-form">
         <input id="nombreNina" class="campo peq" maxlength="40">
         <button class="btn fantasma sm" id="guardarNombre">Guardar</button>
       </div>
       <div class="botones">
-        <button class="btn fantasma sm" id="copiarAdultos">Copiar enlace para adultos</button>
+        <button class="btn fantasma sm" id="copiarAdultos">Copiar enlace de invitación</button>
         <button class="btn fantasma sm" id="copiarNina">Copiar enlace de ella</button>
-        <button class="btn fantasma sm" id="nuevaClave">Nueva clave personal</button>
-        <button class="btn peligro sm" id="salir">Salir</button>
       </div>
+      <label class="lbl">Adultos registrados</label>
+      <div id="listaAdultos"></div>
     </section>
   </div>
 </div>
@@ -105,15 +109,18 @@
 const CAT_NOMBRE = { ropa: 'Ropa', tech: 'Tecnología', musica: 'Música', libros: 'Libros', deporte: 'Deporte', arte: 'Arte y manualidades', exp: 'Experiencias' };
 const $ = id => document.getElementById(id);
 const LS = { get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: k => { try { localStorage.removeItem(k); } catch {} } };
-// Este navegador recuerda tu nombre y tu clave personal. La clave general NO se guarda.
-let nombre = LS.get('carta_nombre'), pk = LS.get('carta_pk'), datos = null, filtro = 'todos';
+['carta_pk', 'carta_clave', 'carta_yo'].forEach(LS.del); // restos de versiones anteriores
+// Este navegador recuerda tu nombre y tu PIN. La clave general NO se guarda.
+let nombre = LS.get('carta_nombre'), pin = LS.get('carta_pin'), datos = null, filtro = 'todos';
+const esAdmin = () => !!(datos && datos.me && datos.me.role === 'admin');
 
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('ver'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('ver'), 3000); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('ver'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('ver'), 3200); }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const urlFoto = f => CARTA_API + '?a=photo&f=' + encodeURIComponent(f);
+const pinOk = p => /^\d{4,8}$/.test(p);
 
 async function api(a, body, claveGeneral) {
-  const headers = { 'X-Name': encodeURIComponent(nombre), 'X-Pkey': pk };
+  const headers = { 'X-Name': encodeURIComponent(nombre), 'X-Pin': pin };
   if (claveGeneral) headers['X-Key'] = claveGeneral;
   const opt = { method: body ? 'POST' : 'GET', headers };
   if (body) { headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
@@ -126,43 +133,44 @@ async function api(a, body, claveGeneral) {
 // ---------- Acceso ----------
 function modo(m) { $('modoNuevo').hidden = m !== 'nuevo'; $('modoLogin').hidden = m !== 'login'; }
 function mostrarAcceso(m) {
-  $('panel').hidden = true; $('claveNueva').hidden = true; $('acceso').hidden = false;
-  $('nombreLogin').value = nombre; $('pkLogin').value = '';
+  $('panel').hidden = true; $('acceso').hidden = false;
+  $('nombreLogin').value = nombre; $('pinLogin').value = '';
   modo(m || (nombre ? 'login' : 'nuevo'));
 }
 $('irLogin').onclick = () => modo('login');
 $('irNuevo').onclick = () => modo('nuevo');
 
-// El enlace de invitación puede traer la clave general (#k=...) para no tener que escribirla
+// El enlace de invitación trae la clave general (#k=...) para no tener que escribirla
 const h = new URLSearchParams(location.hash.slice(1));
 if (h.get('k')) { $('kg').value = h.get('k'); history.replaceState(null, '', location.pathname); }
 
 $('crear').onclick = async () => {
-  const n = $('nombreNuevo').value.trim(), kg = $('kg').value.trim();
+  const n = $('nombreNuevo').value.trim(), kg = $('kg').value.trim(), p1 = $('pinNuevoReg').value, p2 = $('pinNuevoReg2').value;
   if (!kg || !n) { toast('Rellena la clave general y tu nombre'); return; }
+  if (!pinOk(p1)) { toast('El PIN debe tener entre 4 y 8 números'); return; }
+  if (p1 !== p2) { toast('Los dos PIN no coinciden'); return; }
   $('crear').disabled = true;
+  const antes = [nombre, pin]; nombre = n; pin = p1;
   try {
-    const r = await api('register', { name: n }, kg);
-    nombre = r.name; pk = r.pkey; LS.set('carta_nombre', nombre); LS.set('carta_pk', pk);
-    $('acceso').hidden = true; $('pkMostrada').textContent = pk; $('claveNueva').hidden = false;
-  } catch (e) { toast(e.message); }
+    const r = await api('register', { name: n, pin: p1 }, kg);
+    nombre = r.name; LS.set('carta_nombre', nombre); LS.set('carta_pin', pin);
+    datos = await api('admin'); abrirPanel();
+    toast(r.role === 'admin' ? 'Listo. Eres quien administra la lista' : 'Listo, ya estás dentro');
+  } catch (e) { [nombre, pin] = antes; toast(e.message); }
   $('crear').disabled = false;
 };
 
 $('entrar').onclick = async () => {
-  const n = $('nombreLogin').value.trim(), k = $('pkLogin').value.trim();
-  if (!n || !k) { toast('Rellena tu nombre y tu clave personal'); return; }
-  const antes = [nombre, pk]; nombre = n; pk = k;
-  try { datos = await api('admin'); LS.set('carta_nombre', nombre); LS.set('carta_pk', pk); abrirPanel(); }
-  catch (e) { [nombre, pk] = antes; toast(e.code === 403 ? 'Nombre o clave personal incorrectos' : e.message); }
+  const n = $('nombreLogin').value.trim(), p = $('pinLogin').value;
+  if (!n || !p) { toast('Rellena tu nombre y tu PIN'); return; }
+  const antes = [nombre, pin]; nombre = n; pin = p;
+  try { datos = await api('admin'); LS.set('carta_nombre', nombre); LS.set('carta_pin', pin); abrirPanel(); }
+  catch (e) { [nombre, pin] = antes; toast(e.message); }
 };
 
-$('copiarPk').onclick = () => copiar(pk, 'Clave copiada');
-$('seguir').onclick = async () => { try { datos = await api('admin'); $('claveNueva').hidden = true; abrirPanel(); } catch (e) { toast(e.message); } };
-
 function abrirPanel() {
-  $('acceso').hidden = true; $('claveNueva').hidden = true; $('panel').hidden = false;
-  $('conectado').innerHTML = 'Has entrado como <b>' + esc(nombre) + '</b>.';
+  $('acceso').hidden = true; $('panel').hidden = false;
+  $('pinNuevoReg').value = $('pinNuevoReg2').value = '';
   pintar();
 }
 
@@ -174,9 +182,14 @@ function estado(it) {
 }
 
 function pintar() {
-  const d = datos;
+  const d = datos, admin = esAdmin();
   $('sub').textContent = d.name ? 'Lista de ' + d.name + '. Reservad lo que vayáis a comprar para que no se repita; ella no ve nada de esto.' : 'Reservad lo que vayáis a comprar para que no se repita. Ella no ve nada de esto.';
-  if (document.activeElement !== $('nombreNina')) $('nombreNina').value = d.name || '';
+  $('conectado').innerHTML = 'Has entrado como <b>' + esc(d.me.name) + '</b>' + (admin ? ' · administración' : '') + '.';
+  $('panelAdmin').hidden = !admin;
+  if (admin) {
+    if (document.activeElement !== $('nombreNina')) $('nombreNina').value = d.name || '';
+    $('listaAdultos').innerHTML = (d.users || []).map(u => `<div class="adulto"><span>${esc(u.name)}${u.name.toLowerCase() === d.me.name.toLowerCase() ? ' <span class="chip cat">tú</span>' : ''}${u.role === 'admin' ? ' <span class="chip prio">Administración</span>' : ''}</span>${u.role === 'admin' ? '' : `<button class="btn peligro sm" data-rmuser="${esc(u.name)}">Quitar</button>`}</div>`).join('') || '<p class="nota">Nadie más.</p>';
+  }
   const vivos = d.items.filter(i => !i.deleted);
   const libres = vivos.filter(i => !i.claim).length;
   const res = vivos.filter(i => i.claim && !i.claim.bought).length;
@@ -207,10 +220,10 @@ function pintar() {
     if (c && c.mine) {
       bots += `<button class="btn fantasma sm" data-bought="${it.id}" data-v="${c.bought ? 0 : 1}">${c.bought ? 'Desmarcar comprado' : 'Ya lo he comprado'}</button>`;
       bots += `<button class="btn peligro sm" data-unclaim="${it.id}">Soltar</button>`;
-    } else if (c) {
+    } else if (c && admin) {
       bots += `<button class="btn fantasma sm" data-unclaim="${it.id}" data-otro="1">Liberar</button>`;
     }
-    if (it.hidden || (it.deleted && !c)) bots += `<button class="btn peligro sm" data-purge="${it.id}">Borrar</button>`;
+    if (admin || it.mine_idea) bots += (it.hidden || (it.deleted && !c)) ? `<button class="btn peligro sm" data-purge="${it.id}">Borrar</button>` : '';
     return `<div class="item ${it.deleted ? 'tachado' : ''}">
       <div class="chips">${chips.join('')}</div>
       <div class="t">${esc(it.text)}</div>
@@ -222,7 +235,7 @@ function pintar() {
 
 async function accion(a, body, ok) {
   try { datos = await api(a, body); pintar(); if (ok) toast(ok); }
-  catch (e) { toast(e.message); if (e.code === 409) refrescar(); if (e.code === 403 && /Clave incorrecta/.test(e.message)) mostrarAcceso('login'); }
+  catch (e) { toast(e.message); if (e.code === 409) refrescar(); if (e.code === 401) mostrarAcceso('login'); }
 }
 
 $('items').onclick = ev => {
@@ -245,31 +258,39 @@ $('filtros').onclick = ev => { const b = ev.target.closest('button'); if (!b) re
 $('addIdea').onclick = async () => {
   const text = $('idea').value.trim(); if (!text) return;
   try { await api('add', { text, emoji: 'idea', hidden: true }); $('idea').value = ''; await refrescar(); toast('Idea añadida (ella no la ve)'); }
-  catch (e) { toast(e.message); }
+  catch (e) { toast(e.message); if (e.code === 401) mostrarAcceso('login'); }
 };
-$('guardarNombre').onclick = () => accion('setname', { name: $('nombreNina').value.trim() }, 'Nombre guardado');
 
+// Cuenta de cada persona
+$('guardarPin').onclick = async () => {
+  const p = $('pinCambio').value;
+  if (!pinOk(p)) { toast('El PIN debe tener entre 4 y 8 números'); return; }
+  try { await api('setpin', { pin: p }); pin = p; LS.set('carta_pin', pin); $('pinCambio').value = ''; toast('PIN cambiado'); }
+  catch (e) { toast(e.message); if (e.code === 401) mostrarAcceso('login'); }
+};
+$('salir').onclick = () => { LS.del('carta_pin'); pin = ''; mostrarAcceso('login'); };
+$('recargar').onclick = () => refrescar(true);
+
+// Solo administración
+$('guardarNombre').onclick = () => accion('setname', { name: $('nombreNina').value.trim() }, 'Nombre guardado');
 function copiar(txt, msg) {
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(msg), () => prompt('Copia esto:', txt));
 }
 const base = location.href.replace(/adultos\.html.*$/, '').replace(/#.*$/, '');
-$('copiarAdultos').onclick = () => copiar(base + 'adultos.html', 'Enlace copiado. Pásales también la clave general para que se den de alta');
+$('copiarAdultos').onclick = () => copiar(base + 'adultos.html#k=' + encodeURIComponent(datos.general || ''), 'Enlace de invitación copiado. Quien lo abra podrá darse de alta');
 $('copiarNina').onclick = () => copiar(base, 'Enlace de ella copiado');
-$('nuevaClave').onclick = async () => {
-  if (!confirm('Se generará otra clave personal y la anterior dejará de valer. ¿Continuar?')) return;
-  try { const r = await api('newkey', {}); pk = r.pkey; LS.set('carta_pk', pk); $('pkMostrada').textContent = pk; $('panel').hidden = true; $('claveNueva').hidden = false; }
-  catch (e) { toast(e.message); }
+$('listaAdultos').onclick = ev => {
+  const b = ev.target.closest('button'); if (!b || !b.dataset.rmuser) return;
+  if (confirm('¿Quitar a ' + b.dataset.rmuser + '? Sus reservas se conservan y podrá volver a darse de alta.')) accion('rmuser', { name: b.dataset.rmuser }, 'Adulto quitado');
 };
-$('salir').onclick = () => { LS.del('carta_pk'); pk = ''; mostrarAcceso('login'); };
-$('recargar').onclick = () => refrescar(true);
 
 async function refrescar(aviso) {
   try { datos = await api('admin'); pintar(); if (aviso) toast('Actualizado'); }
-  catch (e) { if (e.code === 403) mostrarAcceso('login'); else if (aviso) toast(e.message); }
+  catch (e) { if (e.code === 401) mostrarAcceso('login'); else if (aviso) toast(e.message); }
 }
 
 // Arranque
-if (nombre && pk) { api('admin').then(d => { datos = d; abrirPanel(); }).catch(() => mostrarAcceso('login')); }
+if (nombre && pin) { api('admin').then(d => { datos = d; abrirPanel(); }).catch(e => { mostrarAcceso('login'); if (e.code !== 401) toast(e.message); }); }
 else mostrarAcceso(h.get('k') || !nombre ? 'nuevo' : 'login');
 setInterval(() => { if (!$('panel').hidden && !document.hidden) refrescar(); }, 30000);
 </script>
