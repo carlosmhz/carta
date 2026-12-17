@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mi lista para los Reyes</title>
-<meta name="theme-color" content="#0b0e15">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%230b0e15'/><path d='M12 4l2.4 5 5.6.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9L9.6 9z' fill='%23e5b94e'/></svg>">
+<meta name="theme-color" content="#f5f2ea">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23f5f2ea'/><path d='M12 4l2.4 5 5.6.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9L9.6 9z' fill='%23a06c00'/></svg>">
 <link rel="stylesheet" href="estilo.css">
 <script src="config.js"></script>
 </head>
@@ -21,7 +21,20 @@
     <span class="cuenta" id="cuenta" hidden></span>
   </header>
 
-  <section class="panel">
+  <section class="panel" id="panelMsg">
+    <div id="msgVer" hidden>
+      <div class="lbl" style="margin-top:0">Mi mensaje</div>
+      <div class="cuerpo" id="msgTexto" style="white-space:pre-wrap;font-size:17px;line-height:1.6;word-break:break-word"></div>
+      <div class="botones"><button class="btn fantasma sm" id="msgEditar">Editar mensaje</button></div>
+    </div>
+    <div id="msgForm">
+      <label class="lbl" for="msg" style="margin-top:0">Mensaje para los Reyes (opcional)</label>
+      <textarea id="msg" class="campo" maxlength="1500" rows="5" placeholder="Querida familia: este año me gustaría decir que…"></textarea>
+      <div class="acciones-form"><span class="ayuda" style="font-size:13px;color:var(--mut)">Lo podrán leer todos los adultos.</span><button type="button" class="btn primario" id="msgGuardar">Guardar mensaje</button></div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
     <form id="form" autocomplete="off">
       <input id="texto" class="campo" maxlength="140" placeholder="¿Qué te apetece pedir?" aria-label="¿Qué te apetece pedir?">
       <div class="cats" id="cats" role="group" aria-label="Categoría (opcional)"></div>
@@ -149,7 +162,23 @@ async function api(a, body) {
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+let msgActual = '';
+function pintarMsg(m) {
+  msgActual = m || '';
+  const hay = !!msgActual;
+  $('msgVer').hidden = !hay; $('msgForm').hidden = hay;
+  $('msgTexto').textContent = msgActual;
+}
+$('msgGuardar').onclick = async () => {
+  const b = $('msgGuardar'); b.disabled = true;
+  try { const d = await api('setmsg', { message: $('msg').value }); pintarMsg(d.message); toast(d.message ? 'Mensaje guardado' : 'Mensaje borrado'); }
+  catch (e) { toast(e.message); }
+  b.disabled = false;
+};
+$('msgEditar').onclick = () => { $('msg').value = msgActual; $('msgVer').hidden = true; $('msgForm').hidden = false; $('msg').focus(); };
+
 function pintar(d) {
+  if (document.activeElement !== $('msg')) pintarMsg(d.message);
   const nombre = d.name || '';
   $('kicker').textContent = (nombre ? nombre + ' · ' : '') + 'Reyes ' + cu.anio;
   document.title = nombre ? 'Lista de ' + nombre : 'Mi lista para los Reyes';
