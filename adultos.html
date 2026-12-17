@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Reparto de regalos</title>
+<meta name="theme-color" content="#141a3c">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+<link rel="stylesheet" href="estilo.css">
+<script src="config.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="cabecera">
+    <div class="estrella">👑</div>
+    <h1>Reparto de regalos</h1>
+    <p id="sub">Solo para pajes reales</p>
+  </header>
+
+  <!-- Acceso -->
+  <section class="papel" id="acceso" hidden>
+    <h2 class="tit" style="margin-top:0">Entrar</h2>
+    <label class="lbl" for="clave">Clave de adultos</label>
+    <input id="clave" class="campo peq" autocomplete="off">
+    <label class="lbl" for="yo">Tu nombre (así sabrán quién compra qué)</label>
+    <input id="yo" class="campo peq" maxlength="40" placeholder="Ej.: Abuela Carmen">
+    <button class="btn oro grande" id="entrar">Entrar</button>
+  </section>
+
+  <div id="panel" hidden>
+    <div class="resumen" id="resumen"></div>
+
+    <section class="papel" style="margin-top:18px">
+      <div class="barra">
+        <div class="filtros" id="filtros">
+          <button class="btn peq lig sel" data-f="todos">Todos</button>
+          <button class="btn peq lig" data-f="libres">Libres</button>
+          <button class="btn peq lig" data-f="mios">Los míos</button>
+          <button class="btn peq lig" data-f="reservados">Reservados</button>
+        </div>
+        <button class="btn peq lig" id="recargar" title="Actualizar">↻</button>
+      </div>
+      <div id="items"></div>
+    </section>
+
+    <section class="papel">
+      <h3 class="tit" style="margin:0 0 8px">💡 Idea secreta</h3>
+      <p style="margin:0 0 8px;color:var(--suave);font-size:14px">Algo que no está en la carta pero queréis regalarle. La niña no lo verá.</p>
+      <div class="fila-form">
+        <input id="idea" class="campo peq" maxlength="140" placeholder="Ej.: Pijama de estrellas">
+        <button class="btn verde peq" id="addIdea">Añadir</button>
+      </div>
+    </section>
+
+    <section class="papel">
+      <h3 class="tit" style="margin:0 0 8px">⚙️ Ajustes</h3>
+      <label class="lbl" for="nombreNina">Nombre de la niña (sale en su carta)</label>
+      <div class="fila-form">
+        <input id="nombreNina" class="campo peq" maxlength="40">
+        <button class="btn lig peq" id="guardarNombre">Guardar</button>
+      </div>
+      <label class="lbl">Tu nombre</label>
+      <div class="fila-form">
+        <input id="yo2" class="campo peq" maxlength="40">
+        <button class="btn lig peq" id="guardarYo">Cambiar</button>
+      </div>
+      <div class="bots" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn lig peq" id="copiarAdultos">📋 Copiar enlace para adultos</button>
+        <button class="btn lig peq" id="copiarNina">📋 Copiar enlace de la niña</button>
+        <button class="btn rojo peq" id="salir">Salir</button>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const LS = { get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let clave = '', yo = '', datos = null, filtro = 'todos';
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('ver'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('ver'), 2600); }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+const mismo = a => a && a.toLowerCase() === yo.toLowerCase();
+
+async function api(a, body) {
+  const opt = { method: body ? 'POST' : 'GET', headers: { 'X-Key': clave } };
+  if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const r = await fetch(CARTA_API + '?a=' + a, opt);
+  const j = await r.json().catch(() => ({ error: 'Error de conexión' }));
+  if (!r.ok) { const e = new Error(j.error || 'Error'); e.code = r.status; throw e; }
+  return j;
+}
+
+// La clave puede llegar en el enlace (#k=...) para no tener que escribirla
+const h = new URLSearchParams(location.hash.slice(1));
+if (h.get('k')) { LS.set('carta_clave', h.get('k')); history.replaceState(null, '', location.pathname); }
+clave = LS.get('carta_clave'); yo = LS.get('carta_yo');
+
+function mostrarAcceso() { $('panel').hidden = true; $('acceso').hidden = false; $('clave').value = clave; $('yo').value = yo; }
+
+$('entrar').onclick = async () => {
+  clave = $('clave').value.trim(); yo = $('yo').value.trim();
+  if (!clave || !yo) { toast('Rellena la clave y tu nombre'); return; }
+  try { datos = await api('admin'); LS.set('carta_clave', clave); LS.set('carta_yo', yo); abrirPanel(); }
+  catch (e) { toast(e.code === 403 ? 'Clave incorrecta' : e.message); }
+};
+
+function abrirPanel() { $('acceso').hidden = true; $('panel').hidden = false; $('yo2').value = yo; pintar(); }
+
+function estado(it) {
+  if (it.deleted) return 'quitado';
+  if (!it.claim) return 'libre';
+  return it.claim.bought ? 'comprado' : 'reservado';
+}
+
+function pintar() {
+  const d = datos;
+  $('sub').textContent = d.name ? 'Carta de ' + d.name : 'Solo para pajes reales';
+  if (document.activeElement !== $('nombreNina')) $('nombreNina').value = d.name || '';
+  const vivos = d.items.filter(i => !i.deleted);
+  const libres = vivos.filter(i => !i.claim).length;
+  const res = vivos.filter(i => i.claim && !i.claim.bought).length;
+  const comp = vivos.filter(i => i.claim && i.claim.bought).length;
+  $('resumen').innerHTML = `<div><b>${libres}</b>libres</div><div><b>${res}</b>reservados</div><div><b>${comp}</b>comprados</div>`;
+
+  let lista = d.items.slice();
+  if (filtro === 'libres') lista = lista.filter(i => !i.claim && !i.deleted);
+  if (filtro === 'mios') lista = lista.filter(i => i.claim && mismo(i.claim.by));
+  if (filtro === 'reservados') lista = lista.filter(i => i.claim);
+  // Favoritos primero, quitados al final
+  lista.sort((a, b) => (a.deleted - b.deleted) || (!!b.fav - !!a.fav));
+
+  if (!lista.length) { $('items').innerHTML = `<p class="vacio">${d.items.length ? 'Nada en este filtro.' : 'La carta todavía está vacía.'}</p>`; return; }
+
+  $('items').innerHTML = lista.map(it => {
+    const st = estado(it), c = it.claim;
+    const chips = [];
+    if (it.hidden) chips.push('<span class="chip oculto">idea secreta</span>');
+    if (it.fav) chips.push('<span class="chip res">⭐ su favorito</span>');
+    chips.push({ libre: '<span class="chip libre">libre</span>', reservado: '<span class="chip res">reservado</span>', comprado: '<span class="chip comp">comprado</span>', quitado: '<span class="chip quitado">lo ha quitado de la carta</span>' }[st]);
+    let meta = '';
+    if (c) meta += `🎅 <b>${esc(c.by)}</b>${c.note ? ' · ' + esc(c.note) : ''}`;
+    if (it.link) meta += `${meta ? ' · ' : ''}<a href="${esc(it.link)}" target="_blank" rel="noopener">enlace</a>`;
+    let bots = '';
+    if (!c && !it.deleted) bots += `<button class="btn verde peq" data-claim="${it.id}">Lo regalo yo</button>`;
+    if (c && mismo(c.by)) {
+      bots += `<button class="btn lig peq" data-bought="${it.id}" data-v="${c.bought ? 0 : 1}">${c.bought ? 'Desmarcar comprado' : '✅ Ya lo he comprado'}</button>`;
+      bots += `<button class="btn rojo peq" data-unclaim="${it.id}">Soltar</button>`;
+    } else if (c) {
+      bots += `<button class="btn lig peq" data-unclaim="${it.id}" data-otro="${esc(c.by)}">Liberar</button>`;
+    }
+    if (it.hidden || (it.deleted && !c)) bots += `<button class="btn rojo peq" data-purge="${it.id}">Borrar</button>`;
+    return `<div class="item ${it.deleted ? 'tachado' : ''}"><div class="fila"><span class="ico">${esc(it.emoji)}</span>
+      <div class="cuerpo"><div class="t">${esc(it.text)}</div>
+      <div class="meta">${chips.join(' ')}${meta ? '<br>' + meta : ''}</div>
+      ${bots ? `<div class="bots">${bots}</div>` : ''}</div></div></div>`;
+  }).join('');
+}
+
+async function accion(a, body, ok) {
+  try { datos = await api(a, body); pintar(); if (ok) toast(ok); }
+  catch (e) { toast(e.message); if (e.code === 409) refrescar(); if (e.code === 403) mostrarAcceso(); }
+}
+
+$('items').onclick = ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.claim) {
+    const note = prompt('¿Alguna nota para los demás? (opcional: tienda, talla…)', '');
+    if (note === null) return;
+    accion('claim', { id: b.dataset.claim, by: yo, note }, '¡Reservado para ti! 🎁');
+  }
+  if (b.dataset.bought) accion('bought', { id: b.dataset.bought, bought: b.dataset.v === '1' }, b.dataset.v === '1' ? 'Marcado como comprado' : 'Desmarcado');
+  if (b.dataset.unclaim) {
+    const msg = b.dataset.otro ? `Esto lo había reservado ${b.dataset.otro}. ¿Liberarlo igualmente?` : '¿Soltar este regalo para que lo pueda coger otro?';
+    if (confirm(msg)) accion('unclaim', { id: b.dataset.unclaim }, 'Liberado');
+  }
+  if (b.dataset.purge && confirm('¿Borrar del todo?')) accion('purge', { id: b.dataset.purge }, 'Borrado');
+};
+
+$('filtros').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; filtro = b.dataset.f; [...$('filtros').children].forEach(x => x.classList.toggle('sel', x === b)); pintar(); };
+
+$('addIdea').onclick = async () => {
+  const text = $('idea').value.trim(); if (!text) return;
+  try { await api('add', { text, emoji: '💡', hidden: true }); $('idea').value = ''; await refrescar(); toast('Idea añadida (invisible para la niña)'); }
+  catch (e) { toast(e.message); }
+};
+$('guardarNombre').onclick = () => accion('setname', { name: $('nombreNina').value.trim() }, 'Nombre guardado');
+$('guardarYo').onclick = () => { const v = $('yo2').value.trim(); if (!v) return; yo = v; LS.set('carta_yo', yo); pintar(); toast('Ahora eres ' + yo); };
+
+function copiar(txt, msg) {
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(msg), () => prompt('Copia este enlace:', txt));
+}
+const base = location.href.replace(/adultos\.html.*$/, '').replace(/#.*$/, '');
+$('copiarAdultos').onclick = () => copiar(base + 'adultos.html#k=' + encodeURIComponent(clave), 'Enlace de adultos copiado (¡no se lo pases a la niña!)');
+$('copiarNina').onclick = () => copiar(base, 'Enlace de la niña copiado');
+$('salir').onclick = () => { LS.set('carta_clave', ''); clave = ''; mostrarAcceso(); };
+$('recargar').onclick = () => refrescar(true);
+
+async function refrescar(aviso) {
+  try { datos = await api('admin'); pintar(); if (aviso) toast('Actualizado'); }
+  catch (e) { if (e.code === 403) mostrarAcceso(); else if (aviso) toast(e.message); }
+}
+
+// Arranque
+if (clave && yo) { api('admin').then(d => { datos = d; abrirPanel(); }).catch(mostrarAcceso); }
+else mostrarAcceso();
+setInterval(() => { if (!$('panel').hidden && !document.hidden) refrescar(); }, 30000);
+</script>
+</body>
+</html>
