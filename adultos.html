@@ -8,7 +8,7 @@
 <title>Reparto de regalos</title>
 <meta name="theme-color" content="#f5f2ea">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23f5f2ea'/><path d='M4 17l1.5-8 4.5 4 2-6 2 6 4.5-4L20 17z' fill='%23a06c00'/></svg>">
-<link rel="stylesheet" href="estilo.css?v=5">
+<link rel="stylesheet" href="estilo.css?v=6">
 <script src="config.js"></script>
 </head>
 <body>
@@ -217,6 +217,7 @@ function pintar() {
     const st = estado(it), c = it.claim, mine = c && c.mine;
     const est = { libre: '<span class="e libre">Libre</span>', reservado: `<span class="e res">${mine ? 'Reservado por ti' : 'Reservado'}</span>`, comprado: `<span class="e comp">${mine ? 'Comprado por ti' : 'Comprado'}</span>`, quitado: '<span class="e quitado">Quitado de su lista</span>' }[st];
     const m = [est];
+    if (it.price) m.push(`<b class="pr">${esc(it.price)}</b>`);
     if (it.fav) m.push('<span class="prio">★ Prioridad</span>');
     if (it.hidden) m.push('<span class="sec">Idea secreta</span>');
     else if (CAT_NOMBRE[it.emoji]) m.push(`<span class="cat2">${esc(CAT_NOMBRE[it.emoji])}</span>`);
@@ -229,6 +230,7 @@ function pintar() {
       ac = c.bought ? `<button class="btn fantasma sm" data-bought="${it.id}" data-v="0">✓ Comprado</button>` : `<button class="btn primario sm" data-bought="${it.id}" data-v="1">Ya comprado</button>`;
       links.push(`<button class="lk" data-unclaim="${it.id}">Soltar</button>`);
     } else if (c && admin) links.push(`<button class="lk" data-unclaim="${it.id}" data-otro="1">Liberar</button>`);
+    if (!it.deleted) links.push(`<button class="lk" data-price="${it.id}">${it.price ? 'Cambiar precio' : 'Poner precio'}</button>`);
     if ((admin || it.mine_idea) && (it.hidden || (it.deleted && !c))) links.push(`<button class="lk mal" data-purge="${it.id}">Borrar</button>`);
     const nota = mine && c.note ? `<div class="nota2">${esc(c.note)}</div>` : '';
     return `<div class="it ${it.deleted ? 'tachado' : ''}">
@@ -253,6 +255,11 @@ $('items').onclick = ev => {
   if (b.dataset.unclaim) {
     const msg = b.dataset.otro ? 'Esto lo ha reservado otra persona. ¿Liberarlo igualmente?' : '¿Soltar este regalo para que lo pueda coger otro?';
     if (confirm(msg)) accion('unclaim', { id: b.dataset.unclaim }, 'Liberado');
+  }
+  if (b.dataset.price) {
+    const it = datos.items.find(x => x.id === b.dataset.price);
+    const v = prompt('Precio aproximado (déjalo vacío para quitarlo):', it && it.price || '');
+    if (v !== null) accion('setprice', { id: b.dataset.price, price: v.trim() }, 'Precio guardado');
   }
   if (b.dataset.purge && confirm('¿Borrar del todo?')) accion('purge', { id: b.dataset.purge }, 'Borrado');
 };

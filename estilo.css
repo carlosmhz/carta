@@ -206,3 +206,5 @@ textarea.campo { resize: vertical; min-height: 130px; line-height: 1.5; }
 .plegable > :not(summary) { margin-left: 16px; margin-right: 16px; }
 .plegable > :last-child { margin-bottom: 16px; }
 .panel.plegable + .panel.plegable { margin-top: 10px; }
+
+.it .pr { color: var(--txt); font-weight: 700; }
