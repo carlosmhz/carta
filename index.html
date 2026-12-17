@@ -29,6 +29,14 @@
         <label class="lbl" for="link">Enlace (opcional)</label>
         <input id="link" class="campo peq" type="url" inputmode="url" placeholder="https://…">
       </div>
+      <div class="adj">
+        <button type="button" class="btn fantasma sm" id="btnFoto">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px" aria-hidden="true"><path d="M4 8a2 2 0 012-2h1.5l1.2-1.8h6.6L16.5 6H18a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V8z"/><circle cx="12" cy="12.5" r="3.2"/></svg>Añadir foto</button>
+        <div class="prev" id="prev"></div>
+        <span class="ayuda" id="ayudaFoto">Hasta 3 por pedido: la que más se parezca a lo que quieres.</span>
+      </div>
+      <input type="file" id="inputFoto" accept="image/*" multiple hidden>
+      <input type="file" id="inputExtra" accept="image/*" hidden>
       <div class="acciones-form">
         <button type="button" class="enlace" id="verLink">+ Añadir enlace</button>
         <button class="btn primario" type="submit" id="btnAdd">Añadir a la lista</button>
@@ -40,6 +48,13 @@
     <ul class="lista" id="lista"><li class="vacio">Cargando…</li></ul>
     <div class="resumen-lista" id="resumen" hidden></div>
   </section>
+</div>
+<div class="visor" id="visor" hidden>
+  <img id="visorImg" alt="Foto del pedido">
+  <div class="botones">
+    <button class="btn fantasma sm" id="visorCerrar">Cerrar</button>
+    <button class="btn peligro sm" id="visorQuitar">Quitar esta foto</button>
+  </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -59,6 +74,58 @@ CATS.filter(c => c[0] !== 'otro').forEach(([k, nombre]) => {
   $('cats').appendChild(b);
 });
 $('verLink').onclick = () => { $('cajaLink').hidden = false; $('verLink').hidden = true; $('link').focus(); };
+
+// ---------- Fotos ----------
+const MAX_FOTOS = 3;
+let fotos = [];            // fotos del pedido que se está escribiendo (data URL)
+let fotoParaId = null;     // pedido al que se añade una foto suelta
+let visor = null;          // { id, f } de la foto abierta
+const urlFoto = f => CARTA_API + '?a=photo&f=' + encodeURIComponent(f);
+
+// Reduce la foto en el navegador (máx. 1280 px) y la pasa a JPEG: sube rápido y se pierden los datos ocultos (GPS…)
+async function comprimir(file) {
+  let img;
+  try { img = await createImageBitmap(file); }
+  catch { img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(file); }); }
+  const w0 = img.width || img.naturalWidth, h0 = img.height || img.naturalHeight;
+  const k = Math.min(1, 1280 / Math.max(w0, h0));
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.8);
+}
+
+function pintarPrev() {
+  $('prev').innerHTML = fotos.map((u, i) => `<div class="p"><img src="${u}" alt="Foto ${i + 1}"><button type="button" data-q="${i}" aria-label="Quitar foto">×</button></div>`).join('');
+  $('btnFoto').hidden = fotos.length >= MAX_FOTOS;
+  $('ayudaFoto').hidden = fotos.length > 0;
+}
+$('btnFoto').onclick = () => $('inputFoto').click();
+$('inputFoto').onchange = async ev => {
+  const files = [...ev.target.files].slice(0, MAX_FOTOS - fotos.length); ev.target.value = '';
+  for (const f of files) {
+    try { fotos.push(await comprimir(f)); } catch { toast('No he podido leer esa foto'); }
+  }
+  pintarPrev();
+};
+$('prev').onclick = ev => { const b = ev.target.closest('button'); if (b) { fotos.splice(+b.dataset.q, 1); pintarPrev(); } };
+
+// Foto suelta para un pedido que ya está en la lista
+$('inputExtra').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f || !fotoParaId) return;
+  try { toast('Subiendo foto…'); pintar(await api('addphoto', { id: fotoParaId, photo: await comprimir(f) })); toast('Foto añadida'); }
+  catch (e) { toast(e.message || 'No he podido leer esa foto'); }
+  fotoParaId = null;
+};
+
+function abrirVisor(id, f) { visor = { id, f }; $('visorImg').src = urlFoto(f); $('visor').hidden = false; }
+function cerrarVisor() { $('visor').hidden = true; $('visorImg').removeAttribute('src'); visor = null; }
+$('visorCerrar').onclick = cerrarVisor;
+$('visor').onclick = ev => { if (ev.target === $('visor')) cerrarVisor(); };
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && visor) cerrarVisor(); });
+$('visorQuitar').onclick = async () => {
+  if (!visor || !confirm('¿Quitar esta foto?')) return;
+  try { pintar(await api('rmphoto', visor)); toast('Foto quitada'); cerrarVisor(); } catch (e) { toast(e.message); }
+};
 
 // Cuenta atrás hasta el 6 de enero
 function cuentaAtras() {
@@ -99,11 +166,13 @@ function pintar(d) {
       <span class="num">${String(i + 1).padStart(2, '0')}</span>
       <div>
         <div class="t">${esc(it.text)}</div>
-        ${(it.fav || nombreCat || it.link) ? `<div class="sub">
+        ${(it.photos || []).length ? `<div class="fotos">${it.photos.map(f => `<button type="button" class="foto" data-ver="${it.id}" data-f="${esc(f)}" aria-label="Ver foto"><img src="${esc(urlFoto(f))}" alt="Foto del pedido" loading="lazy"></button>`).join('')}</div>` : ''}
+        <div class="sub">
           ${it.fav ? '<span class="tag prio">Prioridad</span>' : ''}
           ${nombreCat ? `<span class="tag">${esc(nombreCat)}</span>` : ''}
           ${it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">Ver enlace ↗</a>` : ''}
-        </div>` : ''}
+          ${(it.photos || []).length < MAX_FOTOS ? `<button type="button" class="tag" data-addfoto="${it.id}">+ Foto</button>` : ''}
+        </div>
       </div>
       <span class="acts">
         <button class="ib ${it.fav ? 'on' : ''}" title="${it.fav ? 'Quitar prioridad' : 'Marcar como prioridad'}" aria-label="Prioridad" data-fav="${it.id}">${ICO_STAR(it.fav)}</button>
@@ -122,18 +191,21 @@ $('form').onsubmit = async ev => {
   const text = $('texto').value.trim();
   if (!text) { $('texto').focus(); return; }
   $('btnAdd').disabled = true;
+  $('btnAdd').textContent = fotos.length ? 'Subiendo…' : 'Añadir a la lista';
   try {
-    pintar(await api('add', { text, emoji: cat, link: $('link').value.trim() }));
-    $('texto').value = ''; $('link').value = '';
+    pintar(await api('add', { text, emoji: cat, link: $('link').value.trim(), photos: fotos }));
+    $('texto').value = ''; $('link').value = ''; fotos = []; pintarPrev();
     toast('Añadido a la lista');
   } catch (e) { toast(e.message); }
-  $('btnAdd').disabled = false;
+  $('btnAdd').disabled = false; $('btnAdd').textContent = 'Añadir a la lista';
   $('texto').focus();
 };
 
 $('lista').onclick = async ev => {
   const b = ev.target.closest('button'); if (!b) return;
   try {
+    if (b.dataset.ver) abrirVisor(b.dataset.ver, b.dataset.f);
+    if (b.dataset.addfoto) { fotoParaId = b.dataset.addfoto; $('inputExtra').click(); }
     if (b.dataset.fav) pintar(await api('fav', { id: b.dataset.fav }));
     if (b.dataset.del && confirm('¿Quitar esto de la lista?')) { pintar(await api('remove', { id: b.dataset.del })); toast('Quitado'); }
   } catch (e) { toast(e.message); }

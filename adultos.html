@@ -110,6 +110,7 @@ let nombre = LS.get('carta_nombre'), pk = LS.get('carta_pk'), datos = null, filt
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('ver'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('ver'), 3000); }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+const urlFoto = f => CARTA_API + '?a=photo&f=' + encodeURIComponent(f);
 
 async function api(a, body, claveGeneral) {
   const headers = { 'X-Name': encodeURIComponent(nombre), 'X-Pkey': pk };
@@ -213,6 +214,7 @@ function pintar() {
     return `<div class="item ${it.deleted ? 'tachado' : ''}">
       <div class="chips">${chips.join('')}</div>
       <div class="t">${esc(it.text)}</div>
+      ${(it.photos || []).length ? `<div class="fotos">${it.photos.map(f => `<a class="foto" href="${esc(urlFoto(f))}" target="_blank" rel="noopener" aria-label="Ver foto"><img src="${esc(urlFoto(f))}" alt="Foto del pedido" loading="lazy"></a>`).join('')}</div>` : ''}
       ${meta ? `<div class="meta">${meta}</div>` : ''}
       ${bots ? `<div class="bots">${bots}</div>` : ''}</div>`;
   }).join('');
