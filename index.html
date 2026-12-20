@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#f5f2ea">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23f5f2ea'/><path d='M12 4l2.4 5 5.6.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9L9.6 9z' fill='%23a06c00'/></svg>">
-<link rel="stylesheet" href="estilo.css?v=6">
+<link rel="stylesheet" href="estilo.css?v=8">
 <script src="config.js"></script>
 </head>
 <body>
@@ -21,6 +21,7 @@
     <p>Lo que me gustaría que llegara este año. Puedes añadir, cambiar de idea y marcar lo que más ilusión te hace.</p>
     <span class="cuenta" id="cuenta" hidden></span>
   </header>
+  <div class="cerrado" id="cerrado" hidden>La lista está cerrada. Ya no se puede cambiar nada.</div>
 
   <section class="panel" id="panelMsg">
     <div id="msgVer" hidden>
@@ -35,7 +36,7 @@
     </div>
   </section>
 
-  <section class="panel" style="margin-top:16px">
+  <section class="panel" id="panelForm" style="margin-top:16px">
     <form id="form" autocomplete="off">
       <input id="texto" class="campo" maxlength="140" placeholder="¿Qué te apetece pedir?" aria-label="¿Qué te apetece pedir?">
       <div class="cats" id="cats" role="group" aria-label="Categoría (opcional)"></div>
@@ -180,6 +181,9 @@ $('msgEditar').onclick = () => { $('msg').value = msgActual; $('msgVer').hidden 
 
 function pintar(d) {
   if (document.activeElement !== $('msg')) pintarMsg(d.message);
+  document.body.classList.toggle('locked', !!d.locked);
+  $('cerrado').hidden = !d.locked;
+  $('panelMsg').hidden = !!d.locked && !d.message;
   const nombre = d.name || '';
   $('kicker').textContent = (nombre ? nombre + ' · ' : '') + 'Reyes ' + cu.anio;
   document.title = nombre ? 'Lista de ' + nombre : 'Mi lista para los Reyes';
