@@ -211,3 +211,4 @@ textarea.campo { resize: vertical; min-height: 130px; line-height: 1.5; }
 
 .cerrado { background: #fff4e0; border: 1px solid #ecd29a; color: #7a5200; border-radius: var(--r); padding: 12px 14px; font-size: 14px; font-weight: 500; margin: 0 0 14px; }
 body.locked #panelForm, body.locked #msgForm, body.locked #msgEditar, body.locked .acts, body.locked [data-addfoto] { display: none !important; }
+body.locked .wrap > :not(.hero):not(.cerrado) { display: none !important; }

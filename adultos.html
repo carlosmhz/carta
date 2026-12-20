@@ -8,7 +8,7 @@
 <title>Reparto de regalos</title>
 <meta name="theme-color" content="#f5f2ea">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23f5f2ea'/><path d='M4 17l1.5-8 4.5 4 2-6 2 6 4.5-4L20 17z' fill='%23a06c00'/></svg>">
-<link rel="stylesheet" href="estilo.css?v=8">
+<link rel="stylesheet" href="estilo.css?v=9">
 <script src="config.js"></script>
 </head>
 <body>
@@ -52,7 +52,7 @@
   </div>
 
   <div id="panel" hidden>
-    <div class="cerrado" id="aviso" hidden>La página de ella está bloqueada: no puede cambiar nada. Se desbloquea en Administración.</div>
+    <div class="cerrado" id="aviso" hidden>La página de ella está bloqueada: no ve su lista ni puede cambiar nada. Se desbloquea en Administración.</div>
     <div class="mensaje" id="mensaje" hidden>
       <div class="tit" id="msgTit">Mensaje de ella</div>
       <div class="cuerpo" id="msgCuerpo"></div>
@@ -290,7 +290,7 @@ $('recargar').onclick = () => refrescar(true);
 // Solo administración
 $('bloquear').onclick = () => {
   const cerrar = !datos.locked, quien = datos.name || 'ella';
-  if (confirm(cerrar ? 'Se bloqueará la página de ' + quien + ': no podrá añadir, quitar ni cambiar nada, pero seguirá viendo su lista. ¿Seguir?' : '¿Volver a permitir que ' + quien + ' edite su lista?'))
+  if (confirm(cerrar ? 'Se bloqueará la página de ' + quien + ': no verá su lista ni podrá cambiar nada hasta que la desbloquees. ¿Seguir?' : '¿Volver a permitir que ' + quien + ' edite su lista?'))
     accion('setlock', { locked: cerrar }, cerrar ? 'Página bloqueada' : 'Página desbloqueada');
 };
 $('guardarNombre').onclick = () => accion('setname', { name: $('nombreNina').value.trim() }, 'Nombre guardado');
