@@ -212,3 +212,18 @@ textarea.campo { resize: vertical; min-height: 130px; line-height: 1.5; }
 .cerrado { background: #fff4e0; border: 1px solid #ecd29a; color: #7a5200; border-radius: var(--r); padding: 12px 14px; font-size: 14px; font-weight: 500; margin: 0 0 14px; }
 body.locked #panelForm, body.locked #msgForm, body.locked #msgEditar, body.locked .acts, body.locked [data-addfoto] { display: none !important; }
 body.locked .wrap > :not(.hero):not(.cerrado) { display: none !important; }
+
+/* Opciones (pedidos con varias fotos) */
+.it .ops { display: grid; grid-template-columns: repeat(3, minmax(0, 96px)); gap: 6px; margin-top: 8px; }
+.it .op { border: 1px solid var(--line); border-radius: 10px; padding: 4px; background: var(--card); display: flex; flex-direction: column; gap: 5px; }
+.it .op.mia { border-color: var(--acc); background: rgba(160,108,0,.06); }
+.it .op.ocu { opacity: .7; }
+.it .op.off { opacity: .55; }
+.it .op.off img { filter: grayscale(1); }
+.it .op .th { width: 100%; height: auto; aspect-ratio: 1; }
+.it .op .th i { left: 0; right: auto; top: 0; bottom: auto; border-radius: 0 0 8px 0; }
+.it .op .pie { display: flex; flex-direction: column; align-items: stretch; gap: 2px; font-size: 12px; text-align: center; }
+.it .op .pie .e { font-weight: 600; }
+.it .op .pie .lk { padding: 2px 0; }
+.btn.xs { padding: 5px 4px; font-size: 11.5px; white-space: nowrap; border-radius: 8px; width: 100%; }
+.it .op .pie { font-size: 11.5px; }

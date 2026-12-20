@@ -8,7 +8,7 @@
 <title>Reparto de regalos</title>
 <meta name="theme-color" content="#f5f2ea">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23f5f2ea'/><path d='M4 17l1.5-8 4.5 4 2-6 2 6 4.5-4L20 17z' fill='%23a06c00'/></svg>">
-<link rel="stylesheet" href="estilo.css?v=9">
+<link rel="stylesheet" href="estilo.css?v=10">
 <script src="config.js"></script>
 </head>
 <body>
@@ -182,6 +182,12 @@ function abrirPanel() {
 }
 
 // ---------- Panel ----------
+// Pedidos con varias fotos: cada foto es una opción que se reserva por separado
+const opciones = it => (it.photos || []).length + (it.photos_off || []).length >= 2 && !it.hidden;
+const pcs = it => Object.values(it.pclaims || {});
+const algoMio = it => (it.claim && it.claim.mine) || pcs(it).some(p => p.mine);
+const algoRes = it => !!it.claim || pcs(it).length > 0;
+const algoLibre = it => !it.deleted && !it.claim && (it.photos || []).some(f => !(it.pclaims || {})[f]) || (!it.deleted && !it.claim && !opciones(it));
 function estado(it) {
   if (it.deleted) return 'quitado';
   if (!it.claim) return 'libre';
@@ -204,15 +210,15 @@ function pintar() {
     $('listaAdultos').innerHTML = (d.users || []).map(u => `<div class="adulto"><span>${esc(u.name)}${u.name.toLowerCase() === d.me.name.toLowerCase() ? ' <span class="chip cat">tú</span>' : ''}${u.role === 'admin' ? ' <span class="chip prio">Administración</span>' : ''}</span>${u.role === 'admin' ? '' : `<button class="btn peligro sm" data-rmuser="${esc(u.name)}">Quitar</button>`}</div>`).join('') || '<p class="nota">Nadie más.</p>';
   }
   const vivos = d.items.filter(i => !i.deleted);
-  const libres = vivos.filter(i => !i.claim).length;
-  const res = vivos.filter(i => i.claim && !i.claim.bought).length;
-  const comp = vivos.filter(i => i.claim && i.claim.bought).length;
+  const libres = vivos.filter(i => !algoRes(i)).length;
+  const comp = vivos.filter(i => (i.claim && i.claim.bought) || (!i.claim && pcs(i).length && pcs(i).every(p => p.bought) && !algoLibre(i))).length;
+  const res = vivos.filter(i => algoRes(i)).length - comp;
   $('resumen').innerHTML = `<span><b>${libres}</b> libres</span><span><b>${res}</b> reservados</span><span><b>${comp}</b> comprados</span>`;
 
   let lista = d.items.slice();
-  if (filtro === 'libres') lista = lista.filter(i => !i.claim && !i.deleted);
-  if (filtro === 'mios') lista = lista.filter(i => i.claim && i.claim.mine);
-  if (filtro === 'reservados') lista = lista.filter(i => i.claim);
+  if (filtro === 'libres') lista = lista.filter(algoLibre);
+  if (filtro === 'mios') lista = lista.filter(algoMio);
+  if (filtro === 'reservados') lista = lista.filter(algoRes);
   // Prioridades primero, quitados al final
   lista.sort((a, b) => (a.deleted - b.deleted) || (!!b.fav - !!a.fav));
 
@@ -221,23 +227,38 @@ function pintar() {
   $('items').innerHTML = lista.map(it => {
     const st = estado(it), c = it.claim, mine = c && c.mine;
     const est = { libre: '<span class="e libre">Libre</span>', reservado: `<span class="e res">${mine ? 'Reservado por ti' : 'Reservado'}</span>`, comprado: `<span class="e comp">${mine ? 'Comprado por ti' : 'Comprado'}</span>`, quitado: '<span class="e quitado">Quitado de su lista</span>' }[st];
-    const m = [est];
+    const multi = opciones(it), nTot = (it.photos || []).length, nRes = (it.photos || []).filter(f => (it.pclaims || {})[f]).length;
+    let estTxt = est;
+    if (multi && !c && !it.deleted) estTxt = nRes === 0 ? '<span class="e libre">Libre · elige opción</span>' : nRes < nTot ? `<span class="e res">${nRes} de ${nTot} reservadas</span>` : '<span class="e res">Todas reservadas</span>';
+    const m = [estTxt];
     if (it.price) m.push(`<b class="pr">${esc(it.price)}</b>`);
     if (it.fav) m.push('<span class="prio">★ Prioridad</span>');
     if (it.hidden) m.push('<span class="sec">Idea secreta</span>');
     else if (CAT_NOMBRE[it.emoji]) m.push(`<span class="cat2">${esc(CAT_NOMBRE[it.emoji])}</span>`);
     if (it.link) m.push(`<a href="${esc(it.link)}" target="_blank" rel="noopener">Enlace ↗</a>`);
     const fotos = it.photos || [];
-    const th = fotos.length ? `<div class="fl">${fotos.map(f => `<a class="th" href="${esc(urlFoto(f))}" target="_blank" rel="noopener" aria-label="Ver foto"><img src="${esc(urlFoto(f))}" alt="" loading="lazy"></a>`).join('')}</div>` : '';
+    const opcion = (f, n, quitada) => {
+      const p = (it.pclaims || {})[f];
+      let pie = '';
+      if (c || it.deleted && !p) pie = '';
+      else if (!p) pie = `<button class="btn ok xs" data-claim="${it.id}" data-f="${esc(f)}">Reservar</button>`;
+      else if (p.mine) pie = `<span class="e ${p.bought ? 'comp' : 'res'}">${p.bought ? 'Comprada por ti' : 'Tuya'}</span><button class="lk" data-bought="${it.id}" data-f="${esc(f)}" data-v="${p.bought ? 0 : 1}">${p.bought ? 'Desmarcar' : 'Ya la compré'}</button><button class="lk" data-unclaim="${it.id}" data-f="${esc(f)}">Soltar</button>`;
+      else pie = `<span class="e ${p.bought ? 'comp' : 'res'}">${p.bought ? 'Comprada' : 'Reservada'}</span>${admin ? `<button class="lk" data-unclaim="${it.id}" data-f="${esc(f)}" data-otro="1">Liberar</button>` : ''}`;
+      return `<div class="op ${quitada ? 'off' : ''} ${p ? (p.mine ? 'mia' : 'ocu') : ''}"><a class="th" href="${esc(urlFoto(f))}" target="_blank" rel="noopener" aria-label="Ver opción ${n}"><img src="${esc(urlFoto(f))}" alt="" loading="lazy"><i>${n}</i></a><div class="pie">${quitada ? '<span class="e quitado">Quitada</span>' : ''}${pie}</div></div>`;
+    };
+    const ops = multi ? `<div class="ops">${fotos.map((f, k) => opcion(f, k + 1, false)).join('')}${(it.photos_off || []).map((f, k) => opcion(f, fotos.length + k + 1, true)).join('')}</div>` : '';
+    const th = multi ? ops : fotos.length ? `<div class="fl">${fotos.map(f => `<a class="th" href="${esc(urlFoto(f))}" target="_blank" rel="noopener" aria-label="Ver foto"><img src="${esc(urlFoto(f))}" alt="" loading="lazy"></a>`).join('')}</div>` : '';
     let ac = '', links = [];
-    if (!c && !it.deleted) ac = `<button class="btn ok sm" data-claim="${it.id}">Reservar</button>`;
+    if (!c && !it.deleted) ac = multi ? (pcs(it).every(p => p.mine) && algoLibre(it) ? `<button class="btn fantasma sm" data-claim="${it.id}" data-todo="1">Todo el lote</button>` : '') : `<button class="btn ok sm" data-claim="${it.id}">Reservar</button>`;
     if (mine) {
       ac = c.bought ? `<button class="btn fantasma sm" data-bought="${it.id}" data-v="0">✓ Comprado</button>` : `<button class="btn primario sm" data-bought="${it.id}" data-v="1">Ya comprado</button>`;
       links.push(`<button class="lk" data-unclaim="${it.id}">Soltar</button>`);
     } else if (c && admin) links.push(`<button class="lk" data-unclaim="${it.id}" data-otro="1">Liberar</button>`);
     if (admin && !it.deleted) links.push(`<button class="lk" data-price="${it.id}">${it.price ? 'Cambiar precio' : 'Poner precio'}</button>`);
     if ((admin || it.mine_idea) && (it.hidden || (it.deleted && !c))) links.push(`<button class="lk mal" data-purge="${it.id}">Borrar</button>`);
-    const nota = mine && c.note ? `<div class="nota2">${esc(c.note)}</div>` : '';
+    const notas = (it.photos || []).concat(it.photos_off || []).map((f, k) => { const p = (it.pclaims || {})[f]; return p && p.mine && p.note ? `Opción ${k + 1}: ${esc(p.note)}` : ''; }).filter(Boolean);
+    if (mine && c.note) notas.unshift(esc(c.note));
+    const nota = notas.length ? `<div class="nota2">${notas.join('<br>')}</div>` : '';
     return `<div class="it ${it.deleted ? 'tachado' : ''}">
       <div class="cu"><div class="t">${esc(it.text)}</div><div class="m">${m.join('')}</div>${th}${nota}${links.length ? `<div class="lks">${links.join('')}</div>` : ''}</div>
       ${ac ? `<div class="ac">${ac}</div>` : ''}</div>`;
@@ -254,12 +275,12 @@ $('items').onclick = ev => {
   if (b.dataset.claim) {
     const note = prompt('¿Alguna nota para ti? (opcional: tienda, talla…)', '');
     if (note === null) return;
-    accion('claim', { id: b.dataset.claim, note }, 'Reservado a tu nombre');
+    accion('claim', { id: b.dataset.claim, f: b.dataset.f || '', note }, b.dataset.f ? 'Opción reservada a tu nombre' : 'Reservado a tu nombre');
   }
-  if (b.dataset.bought) accion('bought', { id: b.dataset.bought, bought: b.dataset.v === '1' }, b.dataset.v === '1' ? 'Marcado como comprado' : 'Desmarcado');
+  if (b.dataset.bought) accion('bought', { id: b.dataset.bought, f: b.dataset.f || '', bought: b.dataset.v === '1' }, b.dataset.v === '1' ? 'Marcado como comprado' : 'Desmarcado');
   if (b.dataset.unclaim) {
     const msg = b.dataset.otro ? 'Esto lo ha reservado otra persona. ¿Liberarlo igualmente?' : '¿Soltar este regalo para que lo pueda coger otro?';
-    if (confirm(msg)) accion('unclaim', { id: b.dataset.unclaim }, 'Liberado');
+    if (confirm(msg)) accion('unclaim', { id: b.dataset.unclaim, f: b.dataset.f || '' }, 'Liberado');
   }
   if (b.dataset.price) {
     const it = datos.items.find(x => x.id === b.dataset.price);
