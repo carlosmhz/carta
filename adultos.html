@@ -246,8 +246,10 @@ function pintar() {
       else pie = `<span class="e ${p.bought ? 'comp' : 'res'}">${p.bought ? 'Comprada' : 'Reservada'}</span>${admin ? `<button class="lk" data-unclaim="${it.id}" data-f="${esc(f)}" data-otro="1">Liberar</button>` : ''}`;
       return `<div class="op ${quitada ? 'off' : ''} ${p ? (p.mine ? 'mia' : 'ocu') : ''}"><a class="th" href="${esc(urlFoto(f))}" target="_blank" rel="noopener" aria-label="Ver opción ${n}"><img src="${esc(urlFoto(f))}" alt="" loading="lazy"><i>${n}</i></a><div class="pie">${quitada ? '<span class="e quitado">Quitada</span>' : ''}${pie}</div></div>`;
     };
-    const soloLibres = filtro === 'libres';
-    const ops = multi ? `<div class="ops">${fotos.map((f, k) => soloLibres && (it.pclaims || {})[f] ? '' : opcion(f, k + 1, false)).join('')}${soloLibres ? '' : (it.photos_off || []).map((f, k) => opcion(f, fotos.length + k + 1, true)).join('')}</div>` : '';
+    // Según el filtro, en los pedidos con opciones solo se ven las que encajan (si el lote entero está reservado, todas)
+    const pc = f => (it.pclaims || {})[f];
+    const verOp = f => c ? true : filtro === 'libres' ? !pc(f) : filtro === 'reservados' ? !!pc(f) : filtro === 'mios' ? !!(pc(f) && pc(f).mine) : true;
+    const ops = multi ? `<div class="ops">${fotos.map((f, k) => verOp(f) ? opcion(f, k + 1, false) : '').join('')}${(it.photos_off || []).map((f, k) => verOp(f) && filtro !== 'libres' ? opcion(f, fotos.length + k + 1, true) : '').join('')}</div>` : '';
     const th = multi ? ops : fotos.length ? `<div class="fl">${fotos.map(f => `<a class="th" href="${esc(urlFoto(f))}" target="_blank" rel="noopener" aria-label="Ver foto"><img src="${esc(urlFoto(f))}" alt="" loading="lazy"></a>`).join('')}</div>` : '';
     let ac = '', links = [];
     if (!c && !it.deleted) ac = multi ? (pcs(it).every(p => p.mine) && algoLibre(it) ? `<button class="btn fantasma sm" data-claim="${it.id}" data-todo="1">Todo el lote</button>` : '') : `<button class="btn ok sm" data-claim="${it.id}">Reservar</button>`;
